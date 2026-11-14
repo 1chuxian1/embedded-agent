@@ -36,8 +36,8 @@ npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 > 上图为上游仓库的原始安装演示截图，画面中的 `Source` 仍显示 `zhinkgit/embeddedskills`，仅用于说明操作流程。实际安装请使用上方给出的本仓库地址。
 
 ```bash
-# 只安装某个 skill（如只需要 openocd）
-npx skills add https://github.com/1chuxian1/embedded-agent --skill openocd -g -y
+# 只安装某个 skill（如只需要 c5-openocd）
+npx skills add https://github.com/1chuxian1/embedded-agent --skill c5-openocd -g -y
 
 # 管理
 npx skills ls -g        # 查看已安装列表
@@ -77,7 +77,7 @@ git clone https://github.com/1chuxian1/embedded-agent.git .codex/skills
 
 ## 2. 验证安装
 
-安装完成后，在 AI 助手中输入 `/`，能看到 OpenOCD、keil 等命令描述即为成功。
+安装完成后，在 AI 助手中输入 `/`，能看到 OpenOCD（c5-openocd）、c1-keil 等命令描述即为成功。
 
 ![斜杠命令验证](Zassets/局部截取_20260415_222146.png)
 
@@ -131,12 +131,12 @@ Skill 的 `description` 字段定义了触发关键词，AI 会自动识别意�
 
 | 你说 | AI 触发的 Skill |
 |---|:---:|
-| "帮我编译一下" | `keil` 或 `gcc` |
-| "烧录到板子上" | `openocd` 或 `jlink` |
-| "看看串口输出" | `serial` |
-| "单步调试一下" | `openocd` 或 `jlink` |
-| "看看寄存器" | `openocd` 或 `jlink` |
-| "一键编译烧录调试" | `workflow` |
+| "帮我编译一下" | `c1-keil` 或 `c2-gcc` |
+| "烧录到板子上" | `c5-openocd` 或 `c4-jlink` |
+| "看看串口输出" | `x1-serial` |
+| "单步调试一下" | `c5-openocd` 或 `c4-jlink` |
+| "看看寄存器" | `c5-openocd` 或 `c4-jlink` |
+| "一键编译烧录调试" | `w1-workflow` |
 
 <br>
 
@@ -165,10 +165,10 @@ Skill 的 `description` 字段定义了触发关键词，AI 会自动识别意�
 ```mermaid
 flowchart TD
     A["💬 需求沟通"] --> B["✍️ 代码生成与优化"]
-    B --> C["🔨 自动编译 keil build / gcc build"]
+    B --> C["🔨 自动编译 c1-keil build / c2-gcc build"]
     C -->|有错误| D["🤖 AI 读取编译错误"]
     D --> B
-    C -->|通过| E["⚡ 自动烧录 openоcd flash / jlink flash"]
+    C -->|通过| E["⚡ 自动烧录 c5-openocd flash / c4-jlink flash"]
     E --> F["🔬 自动调试验证"]
     F -->|异常| G["🤖 AI 读取调试信息"]
     G --> B
@@ -193,9 +193,9 @@ flowchart TD
 1. AI 发现串口输出乱码
 2. AI 读代码，定位到波特率配置错误（`9600` 写成了 `96000`）
 3. AI 修正波特率配置
-4. AI 调用 `keil build` 重新编译
-5. AI 调用 `openocd flash` 重新烧录
-6. AI 调用 `serial monitor` 再次验证
+4. AI 调用 `c1-keil build` 重新编译
+5. AI 调用 `c5-openocd flash` 重新烧录
+6. AI 调用 `x1-serial monitor` 再次验证
 7. 串口输出正常，闭环完成
 
 </details>

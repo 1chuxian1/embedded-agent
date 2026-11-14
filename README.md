@@ -38,10 +38,10 @@
 ```mermaid
 flowchart TD
     A["💬 需求沟通"] --> B["✍️ 代码生成与优化"]
-    B --> C["🔨 自动编译 keil build / gcc build"]
+    B --> C["🔨 自动编译 c1-keil build / c2-gcc build"]
     C -->|有错误| D["🤖 AI 读取编译错误"]
     D --> B
-    C -->|通过| E["⚡ 自动烧录 openоcd flash / jlink flash / probe-rs flash"]
+    C -->|通过| E["⚡ 自动烧录 c5-openocd flash / c4-jlink flash / c6-probe-rs flash"]
     E --> F["🔬 自动调试验证"]
     F -->|异常| G["🤖 AI 读取调试信息"]
     G --> B
@@ -103,18 +103,18 @@ npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 
 | 分类 | Skill | 能做什么 | 主要子命令 |
 |:---:|:---:|---|---|
-| 🔨 构建 | **keil** | Keil MDK 工程扫描、Target 枚举、编译、重建、清理 | `scan` `targets` `build` `rebuild` `clean` `flash` |
-| 🔨 构建 | **gcc** | CMake 型 GCC 工程配置、编译、大小分析 | `scan` `presets` `configure` `build` `rebuild` `size` |
-| 🔨 构建 | **eide** | EIDE 工程扫描、配置枚举、构建和大小分析 | `scan` `configs` `build` `rebuild` `clean` `size` |
-| 🔬 调试 | **jlink** | 烧录、读写内存/寄存器、RTT/SWO、GDB 调试 | `flash` `read-mem` `write-mem` `regs` `rtt` `swo` + GDB |
-| 🔬 调试 | **openocd** | 烧录、擦除、GDB/Telnet、Semihosting/ITM | `flash` `erase` `reset` `gdb-server` `semihosting` `itm` |
-| 🔬 调试 | **probe-rs** | 探针发现、烧录、复位、内存读写、GDB 调试、RTT | `list` `info` `flash` `erase` `reset` `read-mem` `write-mem` `gdb` `rtt` |
-| 🔌 通信 | **serial** | 扫描串口、实时监控、发送数据、Hex 查看 | `scan` `monitor` `send` `hex` `log` |
-| 🔌 通信 | **can** | CAN/CAN-FD 监控、发帧、DBC 解码、统计 | `scan` `monitor` `send` `decode` `stats` |
-| 🔌 通信 | **net** | 抓包分析、连通性测试、端口扫描、流量统计 | `capture` `analyze` `ping` `scan` `stats` |
-| 🔌 通信 | **ssh** | SSH 配置、环境解析、只读探测、远程命令、上传下载、跳板机和端口转发 | `list` `find` `resolve` `show` `add` + exec/probe/transfer/tunnel |
-| 🔌 通信 | **terminal** | 串口、SSH、本地 Shell 双向交互会话 | `start` `send` `read` `attach` `stop` |
-| 🎯 编排 | **workflow** | 自动识别工程 → 选择工具链 → 串联全流程 | `plan` `build` `build-flash` `build-debug` `observe` `diagnose` |
+| 🔨 构建 | **c1-keil** | Keil MDK 工程扫描、Target 枚举、编译、重建、清理 | `scan` `targets` `build` `rebuild` `clean` `flash` |
+| 🔨 构建 | **c2-gcc** | CMake 型 GCC 工程配置、编译、大小分析 | `scan` `presets` `configure` `build` `rebuild` `size` |
+| 🔨 构建 | **c3-eide** | EIDE 工程扫描、配置枚举、构建和大小分析 | `scan` `configs` `build` `rebuild` `clean` `size` |
+| 🔬 调试 | **c4-jlink** | 烧录、读写内存/寄存器、RTT/SWO、GDB 调试 | `flash` `read-mem` `write-mem` `regs` `rtt` `swo` + GDB |
+| 🔬 调试 | **c5-openocd** | 烧录、擦除、GDB/Telnet、Semihosting/ITM | `flash` `erase` `reset` `gdb-server` `semihosting` `itm` |
+| 🔬 调试 | **c6-probe-rs** | 探针发现、烧录、复位、内存读写、GDB 调试、RTT | `list` `info` `flash` `erase` `reset` `read-mem` `write-mem` `gdb` `rtt` |
+| 🔌 通信 | **x1-serial** | 扫描串口、实时监控、发送数据、Hex 查看 | `scan` `monitor` `send` `hex` `log` |
+| 🔌 通信 | **x2-can** | CAN/CAN-FD 监控、发帧、DBC 解码、统计 | `scan` `monitor` `send` `decode` `stats` |
+| 🔌 通信 | **x3-net** | 抓包分析、连通性测试、端口扫描、流量统计 | `capture` `analyze` `ping` `scan` `stats` |
+| 🔌 通信 | **x4-ssh** | SSH 配置、环境解析、只读探测、远程命令、上传下载、跳板机和端口转发 | `list` `find` `resolve` `show` `add` + exec/probe/transfer/tunnel |
+| 🔌 通信 | **x5-terminal** | 串口、SSH、本地 Shell 双向交互会话 | `start` `send` `read` `attach` `stop` |
+| 🎯 编排 | **w1-workflow** | 自动识别工程 → 选择工具链 → 串联全流程 | `plan` `build` `build-flash` `build-debug` `observe` `diagnose` |
 
 > [!TIP]
 > `Keil / GCC` 与 `J-Link / OpenOCD / probe-rs` 可自由正交组合，六种搭配均可开箱即用。
@@ -130,7 +130,7 @@ npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 
 # 只安装需要的 skill
-npx skills add https://github.com/1chuxian1/embedded-agent --skill jlink -g -y
+npx skills add https://github.com/1chuxian1/embedded-agent --skill c4-jlink -g -y
 
 # 管理
 npx skills ls -g        # 查看已安装
@@ -200,6 +200,11 @@ CLI 参数  ──►  skill/config.json（工具路径、硬件参数）
           ──►  默认值
 ```
 
+> [!NOTE]
+> 目录名带阶段前缀（`c` 构建烧录 / `d` 调试 / `x` 横切工具 / `w` 编排），一眼看出执行顺序。
+> 但 `.embedded-agent/config.json` 的配置段名与 `--build-backend` 等 CLI 取值仍使用不带前缀的短名
+> （`keil`、`jlink`、`probe-rs`…），已有工程配置不需要迁移。
+
 **统一日志目录：**
 
 ```
@@ -225,16 +230,16 @@ workspace/
 
 | Skill | 依赖 |
 |---|---|
-| keil | Keil MDK (UV4.exe) |
-| gcc | CMake · Ninja/Make · ARM GNU Toolchain |
-| jlink | SEGGER J-Link Software · arm-none-eabi-gdb |
-| openocd | OpenOCD · 调试器驱动 (ST-Link / CMSIS-DAP / DAPLink / FTDI) |
-| probe-rs | probe-rs CLI · arm-none-eabi-gdb |
-| serial | pyserial · USB 转串口驱动 |
-| can | python-can · cantools · pyserial · USB-CAN 驱动 |
-| net | Wireshark (tshark) · Npcap |
-| ssh | OpenSSH 客户端 (`ssh` / `scp` / `ssh-keygen`) |
-| terminal | pyserial（串口后端）· OpenSSH 客户端（SSH 后端） |
+| c1-keil | Keil MDK (UV4.exe) |
+| c2-gcc | CMake · Ninja/Make · ARM GNU Toolchain |
+| c4-jlink | SEGGER J-Link Software · arm-none-eabi-gdb |
+| c5-openocd | OpenOCD · 调试器驱动 (ST-Link / CMSIS-DAP / DAPLink / FTDI) |
+| c6-probe-rs | probe-rs CLI · arm-none-eabi-gdb |
+| x1-serial | pyserial · USB 转串口驱动 |
+| x2-can | python-can · cantools · pyserial · USB-CAN 驱动 |
+| x3-net | Wireshark (tshark) · Npcap |
+| x4-ssh | OpenSSH 客户端 (`ssh` / `scp` / `ssh-keygen`) |
+| x5-terminal | pyserial（串口后端）· OpenSSH 客户端（SSH 后端） |
 
 > 除 CAN、串口和 terminal 的串口后端外，所有 Skill 均基于 Python 标准库实现，无需额外安装 Python 依赖。
 
@@ -249,19 +254,19 @@ workspace/
 
 | Skill | 状态 |
 |---|:---:|
-| keil | ✅ 已完成测试 |
-| gcc | ✅ 已完成测试 |
+| c1-keil | ✅ 已完成测试 |
+| c2-gcc | ✅ 已完成测试 |
 | platformio | 🔧 待支持 |
-| jlink | ✅ 已完成测试 |
-| openocd | ✅ 已完成测试 |
-| probe-rs | ✅ 已完成测试 |
+| c4-jlink | ✅ 已完成测试 |
+| c5-openocd | ✅ 已完成测试 |
+| c6-probe-rs | ✅ 已完成测试 |
 | pyocd | 🔧 待支持 |
-| serial | ✅ 已完成测试 |
-| net | ✅ 已完成测试 |
-| can | 🔧 待测试 |
-| ssh | ✅ 已完成测试 |
-| terminal | 🔧 待硬件测试 |
-| workflow | ✅ 已完成测试 |
+| x1-serial | ✅ 已完成测试 |
+| x3-net | ✅ 已完成测试 |
+| x2-can | 🔧 待测试 |
+| x4-ssh | ✅ 已完成测试 |
+| x5-terminal | 🔧 待硬件测试 |
+| w1-workflow | ✅ 已完成测试 |
 
 ---
 

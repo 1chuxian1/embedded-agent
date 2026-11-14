@@ -38,10 +38,10 @@ Embedded development has a gap that pure software development doesn't have: writ
 ```mermaid
 flowchart TD
     A["💬 Requirements Discussion"] --> B["✍️ Code Generation & Optimization"]
-    B --> C["🔨 Auto Compile keil build / gcc build"]
+    B --> C["🔨 Auto Compile c1-keil build / c2-gcc build"]
     C -->|Errors| D["🤖 AI Reads Compiler Errors"]
     D --> B
-    C -->|Success| E["⚡ Auto Flash openocd flash / jlink flash / probe-rs flash"]
+    C -->|Success| E["⚡ Auto Flash c5-openocd flash / c4-jlink flash / c6-probe-rs flash"]
     E --> F["🔬 Auto Debug & Verify"]
     F -->|Anomaly| G["🤖 AI Reads Debug Info"]
     G --> B
@@ -103,18 +103,18 @@ npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 
 | Category | Skill | What It Does | Main Subcommands |
 |:---:|:---:|---|---|
-| 🔨 Build | **keil** | Keil MDK project scan, Target enumeration, compile, rebuild, clean | `scan` `targets` `build` `rebuild` `clean` `flash` |
-| 🔨 Build | **gcc** | CMake-based GCC project configuration, compile, size analysis | `scan` `presets` `configure` `build` `rebuild` `size` |
-| 🔨 Build | **eide** | EIDE project scan, configuration discovery, build, and size analysis | `scan` `configs` `build` `rebuild` `clean` `size` |
-| 🔬 Debug | **jlink** | Flash, read/write memory/registers, RTT/SWO, GDB debug | `flash` `read-mem` `write-mem` `regs` `rtt` `swo` + GDB |
-| 🔬 Debug | **openocd** | Flash, erase, GDB/Telnet, Semihosting/ITM | `flash` `erase` `reset` `gdb-server` `semihosting` `itm` |
-| 🔬 Debug | **probe-rs** | Probe discovery, flashing, reset, memory access, GDB debug, RTT | `list` `info` `flash` `erase` `reset` `read-mem` `write-mem` `gdb` `rtt` |
-| 🔌 Communication | **serial** | Scan serial ports, real-time monitor, send data, hex view | `scan` `monitor` `send` `hex` `log` |
-| 🔌 Communication | **can** | CAN/CAN-FD monitoring, send frames, DBC decode, statistics | `scan` `monitor` `send` `decode` `stats` |
-| 🔌 Communication | **net** | Packet capture analysis, connectivity test, port scan, traffic stats | `capture` `analyze` `ping` `scan` `stats` |
-| 🔌 Communication | **ssh** | SSH config, environment resolution, read-only probes, remote commands, transfers, jump hosts, and tunnels | `list` `find` `resolve` `show` `add` + exec/probe/transfer/tunnel |
-| 🔌 Communication | **terminal** | Bidirectional serial, SSH, and local shell sessions | `start` `send` `read` `attach` `stop` |
-| 🎯 Orchestration | **workflow** | Auto-detect project → Select toolchain → Orchestrate full flow | `plan` `build` `build-flash` `build-debug` `observe` `diagnose` |
+| 🔨 Build | **c1-keil** | Keil MDK project scan, Target enumeration, compile, rebuild, clean | `scan` `targets` `build` `rebuild` `clean` `flash` |
+| 🔨 Build | **c2-gcc** | CMake-based GCC project configuration, compile, size analysis | `scan` `presets` `configure` `build` `rebuild` `size` |
+| 🔨 Build | **c3-eide** | EIDE project scan, configuration discovery, build, and size analysis | `scan` `configs` `build` `rebuild` `clean` `size` |
+| 🔬 Debug | **c4-jlink** | Flash, read/write memory/registers, RTT/SWO, GDB debug | `flash` `read-mem` `write-mem` `regs` `rtt` `swo` + GDB |
+| 🔬 Debug | **c5-openocd** | Flash, erase, GDB/Telnet, Semihosting/ITM | `flash` `erase` `reset` `gdb-server` `semihosting` `itm` |
+| 🔬 Debug | **c6-probe-rs** | Probe discovery, flashing, reset, memory access, GDB debug, RTT | `list` `info` `flash` `erase` `reset` `read-mem` `write-mem` `gdb` `rtt` |
+| 🔌 Communication | **x1-serial** | Scan serial ports, real-time monitor, send data, hex view | `scan` `monitor` `send` `hex` `log` |
+| 🔌 Communication | **x2-can** | CAN/CAN-FD monitoring, send frames, DBC decode, statistics | `scan` `monitor` `send` `decode` `stats` |
+| 🔌 Communication | **x3-net** | Packet capture analysis, connectivity test, port scan, traffic stats | `capture` `analyze` `ping` `scan` `stats` |
+| 🔌 Communication | **x4-ssh** | SSH config, environment resolution, read-only probes, remote commands, transfers, jump hosts, and tunnels | `list` `find` `resolve` `show` `add` + exec/probe/transfer/tunnel |
+| 🔌 Communication | **x5-terminal** | Bidirectional serial, SSH, and local shell sessions | `start` `send` `read` `attach` `stop` |
+| 🎯 Orchestration | **w1-workflow** | Auto-detect project → Select toolchain → Orchestrate full flow | `plan` `build` `build-flash` `build-debug` `observe` `diagnose` |
 
 > [!TIP]
 > `Keil / GCC` and `J-Link / OpenOCD / probe-rs` can be freely combined orthogonally — all six combinations work out of the box.
@@ -130,7 +130,7 @@ npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 
 # Install only specific skill (e.g., only openocd)
-npx skills add https://github.com/1chuxian1/embedded-agent --skill openocd -g -y
+npx skills add https://github.com/1chuxian1/embedded-agent --skill c5-openocd -g -y
 
 # Management
 npx skills ls -g        # List installed
@@ -203,6 +203,12 @@ CLI args  ──►  skill/config.json (tool paths, hardware params)
           ──►  Defaults
 ```
 
+> [!NOTE]
+> Directory names carry a phase prefix (`c` build/flash, `d` debug, `x` cross-cutting tools, `w` orchestration)
+> so the execution order is visible at a glance. Config section names in `.embedded-agent/config.json` and
+> CLI values such as `--build-backend` still use the short unprefixed names (`keil`, `jlink`, `probe-rs`…),
+> so existing project configs need no migration.
+
 **Unified Log Directories:**
 
 ```
@@ -228,16 +234,16 @@ workspace/
 
 | Skill | Dependencies |
 |---|---|
-| keil | Keil MDK (UV4.exe) |
-| gcc | CMake · Ninja/Make · ARM GNU Toolchain |
-| jlink | SEGGER J-Link Software · arm-none-eabi-gdb |
-| openocd | OpenOCD · Debugger drivers (ST-Link / CMSIS-DAP / DAPLink / FTDI) |
-| probe-rs | probe-rs CLI · arm-none-eabi-gdb |
-| serial | pyserial · USB-to-serial driver |
-| can | python-can · cantools · pyserial · USB-CAN driver |
-| net | Wireshark (tshark) · Npcap |
-| ssh | OpenSSH client (`ssh` / `scp` / `ssh-keygen`) |
-| terminal | pyserial for serial backend · OpenSSH client for SSH backend |
+| c1-keil | Keil MDK (UV4.exe) |
+| c2-gcc | CMake · Ninja/Make · ARM GNU Toolchain |
+| c4-jlink | SEGGER J-Link Software · arm-none-eabi-gdb |
+| c5-openocd | OpenOCD · Debugger drivers (ST-Link / CMSIS-DAP / DAPLink / FTDI) |
+| c6-probe-rs | probe-rs CLI · arm-none-eabi-gdb |
+| x1-serial | pyserial · USB-to-serial driver |
+| x2-can | python-can · cantools · pyserial · USB-CAN driver |
+| x3-net | Wireshark (tshark) · Npcap |
+| x4-ssh | OpenSSH client (`ssh` / `scp` / `ssh-keygen`) |
+| x5-terminal | pyserial for serial backend · OpenSSH client for SSH backend |
 
 > Except for CAN, serial, and terminal's serial backend, all Skills are implemented using Python standard library — no additional Python dependencies needed.
 
@@ -252,19 +258,19 @@ workspace/
 
 | Skill | Status |
 |---|:---:|
-| keil | ✅ Tested |
-| gcc | ✅ Tested |
+| c1-keil | ✅ Tested |
+| c2-gcc | ✅ Tested |
 | platformio | 🔧 To be supported |
-| jlink | ✅ Tested |
-| openocd | ✅ Tested |
-| probe-rs | ✅ Tested |
+| c4-jlink | ✅ Tested |
+| c5-openocd | ✅ Tested |
+| c6-probe-rs | ✅ Tested |
 | pyocd | 🔧 To be supported |
-| serial | ✅ Tested |
-| net | ✅ Tested |
-| can | 🔧 Pending test |
-| ssh | ✅ Tested |
-| terminal | 🔧 Pending hardware test |
-| workflow | ✅ Tested |
+| x1-serial | ✅ Tested |
+| x3-net | ✅ Tested |
+| x2-can | 🔧 Pending test |
+| x4-ssh | ✅ Tested |
+| x5-terminal | 🔧 Pending hardware test |
+| w1-workflow | ✅ Tested |
 
 ---
 
