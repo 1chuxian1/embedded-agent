@@ -2,16 +2,18 @@
 name: c1-keil
 description: >-
   Keil MDK 工程构建工具，用于扫描 .uvprojx/.uvproj/.uvmpw 工程、枚举 Target、执行
-  build/rebuild/clean 并解析构建日志，返回可供 c4-jlink/c5-openocd 复用的产物路径。
+  build/rebuild/clean 并解析构建日志，返回可供 c2-jlink/c2-openocd 复用的产物路径。
   flash 子命令仅作为兼容入口保留。当用户提到 Keil、MDK、uVision、UV4、
   Target 枚举、编译、重建、清理、烧录、下载固件、flash 时自动触发，也兼容 /c1-keil 显式调用。
   即使用户只是说"编译一下"或"烧录到板子上"，只要上下文涉及嵌入式 Keil 工程就应触发此 skill。
 argument-hint: "[scan|targets|build|rebuild|clean|flash] ..."
 ---
 
-# Keil MDK 工程构建
+# c1-keil · Keil MDK 工程构建
 
-本 skill 提供 Keil MDK 工程的发现、Target 枚举、构建、重建、清理能力，并返回可供 `c4-jlink/c5-openocd` 继续使用的固件产物路径。`flash` 仅作为兼容入口保留。
+> 阶段 C1 · 构建
+
+本 skill 提供 Keil MDK 工程的发现、Target 枚举、构建、重建、清理能力，并返回可供 `c2-jlink/c2-openocd` 继续使用的固件产物路径。`flash` 仅作为兼容入口保留。
 
 ## 配置
 
@@ -35,7 +37,7 @@ skill 目录下的 `config.json` 包含环境级配置，首次使用前确认 `
 
 ```json
 {
-  "keil": {
+  "c1-keil": {
     "project": "",
     "target": "",
     "log_dir": ".embedded-agent/build"
@@ -65,7 +67,7 @@ skill 目录下的 `config.json` 包含环境级配置，首次使用前确认 `
 | `build` | 增量编译 | 中 |
 | `rebuild` | 全量重建 | 中 |
 | `clean` | 清理工程 | 高 |
-| `flash` | 通过 Keil 烧录固件（兼容入口，优先建议使用 c4-jlink/c5-openocd） | 高 |
+| `flash` | 通过 Keil 烧录固件（兼容入口，优先建议使用 c2-jlink/c2-openocd） | 高 |
 
 ## 执行流程
 
@@ -141,7 +143,7 @@ python <skill-dir>/scripts/keil_build.py <build|rebuild|clean|flash> \
 - `.uvproj`（旧版 MDK4 工程）与 `.uvprojx` 共用同一套 XML 结构（Target/TargetOption/TargetCommonOption），产物解析、Target 枚举、扫描均已支持两种后缀
 - 不自动猜测工程路径或 Target，有歧义时必须询问用户
 - 参数解析优先级详见上方"参数解析优先级"章节
-- 构建成功后优先使用返回的 `flash_file` / `debug_file` 与 `c4-jlink/c5-openocd` 串联
+- 构建成功后优先使用返回的 `flash_file` / `debug_file` 与 `c2-jlink/c2-openocd` 串联
 - `flash` 前必须确认最近一次构建成功（errors == 0）
 - `clean` 不在自动流程中隐式执行
 - 构建失败时优先展示首个错误和日志文件路径

@@ -1,4 +1,4 @@
-"""keil skill 私有运行时工具。"""
+"""c1-keil skill 私有运行时工具。"""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ STATE_FILE_NAME = "state.json"
 PROJECT_CONFIG_FILE_NAME = "config.json"
 
 # Skill name for project config
-SKILL_NAME = "keil"
+SKILL_NAME = "c1-keil"
 
 
 def now_iso() -> str:
@@ -65,7 +65,7 @@ def load_project_config(workspace: str | None = None) -> dict:
     """从 workspace/.embedded-agent/config.json 读取本 skill 的工程级配置
     
     参数: workspace - 工作区路径，None 时使用 cwd
-    返回: 该 skill 对应的配置字典（如 config["keil"] 或 config["gcc"]）
+    返回: 该 skill 对应的配置字典（如 config["c1-keil"] 或 config["c1-gcc"]）
     """
     ws = workspace_root(workspace)
     config_file = ws / STATE_DIR_NAME / PROJECT_CONFIG_FILE_NAME

@@ -35,25 +35,25 @@
 
 **embedded-agent 把这个循环交给 AI 自己跑：**
 
-```mermaid
-flowchart TD
-    A["💬 需求沟通"] --> B["✍️ 代码生成与优化"]
-    B --> C["🔨 自动编译 c1-keil build / c2-gcc build"]
-    C -->|有错误| D["🤖 AI 读取编译错误"]
-    D --> B
-    C -->|通过| E["⚡ 自动烧录 c5-openocd flash / c4-jlink flash / c6-probe-rs flash"]
-    E --> F["🔬 自动调试验证"]
-    F -->|异常| G["🤖 AI 读取调试信息"]
-    G --> B
-    F -->|正常| H["✅ 提交最终代码"]
-
-    style A fill:#4CAF50,color:#fff
-    style H fill:#4CAF50,color:#fff
-    style C fill:#2196F3,color:#fff
-    style E fill:#2196F3,color:#fff
-    style F fill:#FF9800,color:#fff
-    style D fill:#f44336,color:#fff
-    style G fill:#f44336,color:#fff
+```text
+💬 需求沟通
+   │
+   ▼
+✍️ 代码生成与优化          ←── 出问题时回到这一步
+   │
+   ▼
+🔨 自动编译   c1-keil / c1-gcc / c1-eide
+   │
+   │   编译失败 → 🤖 AI 读取编译错误 → 回到「代码生成」
+   ▼
+⚡ 自动烧录   c2-jlink / c2-openocd / c2-probe-rs
+   │
+   ▼
+🔬 自动调试验证   d1-serial 看日志 / c2-jlink 断点单步
+   │
+   │   调试异常 → 🤖 AI 读取调试信息 → 回到「代码生成」
+   ▼
+✅ 提交最终代码
 ```
 
 | 环节 | 传统 AI 辅助 | AI + embedded-agent |
@@ -99,22 +99,48 @@ npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 
 ---
 
+## 阶段体系：A → E
+
+这个仓库按嵌入式开发的完整闭环组织 skill。**字母是阶段，数字是阶段内的功能动作**；同一个动作有多种工具实现时，共享编号、并列可选：
+
+```text
+C1  构建       c1-keil / c1-gcc / c1-eide            三选一
+C2  烧录       c2-jlink / c2-openocd / c2-probe-rs   三选一
+D1  被动观测   d1-serial / d1-can / d1-net           听设备在说什么
+D2  交互访问   d2-ssh / d2-terminal                  连进去操作
+W1  编排       w1-workflow
+```
+
+| 阶段 | 目标 | 产出 | 状态 |
+|:---:|---|---|:---:|
+| **A** 硬件理解 | 读原理图，识别器件、引脚复用、电源与复位时序 | 板级描述（引脚 / 外设 / 时钟） | ⬜ 未实现 |
+| **B** 代码生成 | 依据板级描述与需求生成工程骨架、外设驱动、业务逻辑 | 可编译的工程 | ⬜ 未实现 |
+| **C** 构建烧录 | 编译、链接、产出镜像、烧进设备 | 固件镜像 + 烧录结果 | ✅ 已实现 |
+| **D** 调试与观测 | 定位设备行为：探针调试、串口日志、总线报文、抓包、远程现场 | 缺陷定位或验证结论 | ✅ 已实现 |
+| **E** 验证交付 | 主机侧单测、硬件在环回归、版本归档与发布 | 可交付固件与报告 | ⬜ 未实现 |
+
+**当前落地的是中间两段**：C 和 D 构成"能编译、能烧、能看"的最小闭环，由 `w1-workflow` 串联。A / B / E 是后续要补的部分。
+
+> D 阶段目前覆盖的是**观测通道**：`d1-*` 被动接收（串口 / CAN / 抓包），`d2-*` 主动交互（SSH / 终端会话）。CPU 级调试——断点、单步、寄存器、栈回溯——仍由 `c2-*` 提供，尚未独立成目录。
+
+---
+
 ## Skill 一览
 
 | 分类 | Skill | 能做什么 | 主要子命令 |
 |:---:|:---:|---|---|
-| 🔨 构建 | **c1-keil** | Keil MDK 工程扫描、Target 枚举、编译、重建、清理 | `scan` `targets` `build` `rebuild` `clean` `flash` |
-| 🔨 构建 | **c2-gcc** | CMake 型 GCC 工程配置、编译、大小分析 | `scan` `presets` `configure` `build` `rebuild` `size` |
-| 🔨 构建 | **c3-eide** | EIDE 工程扫描、配置枚举、构建和大小分析 | `scan` `configs` `build` `rebuild` `clean` `size` |
-| 🔬 调试 | **c4-jlink** | 烧录、读写内存/寄存器、RTT/SWO、GDB 调试 | `flash` `read-mem` `write-mem` `regs` `rtt` `swo` + GDB |
-| 🔬 调试 | **c5-openocd** | 烧录、擦除、GDB/Telnet、Semihosting/ITM | `flash` `erase` `reset` `gdb-server` `semihosting` `itm` |
-| 🔬 调试 | **c6-probe-rs** | 探针发现、烧录、复位、内存读写、GDB 调试、RTT | `list` `info` `flash` `erase` `reset` `read-mem` `write-mem` `gdb` `rtt` |
-| 🔌 通信 | **x1-serial** | 扫描串口、实时监控、发送数据、Hex 查看 | `scan` `monitor` `send` `hex` `log` |
-| 🔌 通信 | **x2-can** | CAN/CAN-FD 监控、发帧、DBC 解码、统计 | `scan` `monitor` `send` `decode` `stats` |
-| 🔌 通信 | **x3-net** | 抓包分析、连通性测试、端口扫描、流量统计 | `capture` `analyze` `ping` `scan` `stats` |
-| 🔌 通信 | **x4-ssh** | SSH 配置、环境解析、只读探测、远程命令、上传下载、跳板机和端口转发 | `list` `find` `resolve` `show` `add` + exec/probe/transfer/tunnel |
-| 🔌 通信 | **x5-terminal** | 串口、SSH、本地 Shell 双向交互会话 | `start` `send` `read` `attach` `stop` |
-| 🎯 编排 | **w1-workflow** | 自动识别工程 → 选择工具链 → 串联全流程 | `plan` `build` `build-flash` `build-debug` `observe` `diagnose` |
+| 🔨 C1 构建 | **c1-keil** | Keil MDK 工程扫描、Target 枚举、编译、重建、清理 | `scan` `targets` `build` `rebuild` `clean` `flash` |
+| 🔨 C1 构建 | **c1-gcc** | CMake 型 GCC 工程配置、编译、大小分析 | `scan` `presets` `configure` `build` `rebuild` `size` |
+| 🔨 C1 构建 | **c1-eide** | EIDE 工程扫描、配置枚举、构建和大小分析 | `scan` `configs` `build` `rebuild` `clean` `size` |
+| ⚡ C2 烧录 | **c2-jlink** | 烧录、读写内存/寄存器、RTT/SWO、GDB 调试 | `flash` `read-mem` `write-mem` `regs` `rtt` `swo` + GDB |
+| ⚡ C2 烧录 | **c2-openocd** | 烧录、擦除、GDB/Telnet、Semihosting/ITM | `flash` `erase` `reset` `gdb-server` `semihosting` `itm` |
+| ⚡ C2 烧录 | **c2-probe-rs** | 探针发现、烧录、复位、内存读写、GDB 调试、RTT | `list` `info` `flash` `erase` `reset` `read-mem` `write-mem` `gdb` `rtt` |
+| 🔬 D1 观测 | **d1-serial** | 扫描串口、实时监控、发送数据、Hex 查看 | `scan` `monitor` `send` `hex` `log` |
+| 🔬 D1 观测 | **d1-can** | CAN/CAN-FD 监控、发帧、DBC 解码、统计 | `scan` `monitor` `send` `decode` `stats` |
+| 🔬 D1 观测 | **d1-net** | 抓包分析、连通性测试、端口扫描、流量统计 | `capture` `analyze` `ping` `scan` `stats` |
+| ⌨ D2 交互 | **d2-ssh** | SSH 配置、环境解析、只读探测、远程命令、上传下载、跳板机和端口转发 | `list` `find` `resolve` `show` `add` + exec/probe/transfer/tunnel |
+| ⌨ D2 交互 | **d2-terminal** | 串口、SSH、本地 Shell 双向交互会话 | `start` `send` `read` `attach` `stop` |
+| 🎯 W1 编排 | **w1-workflow** | 自动识别工程 → 选择工具链 → 串联全流程 | `plan` `build` `build-flash` `build-debug` `observe` `diagnose` |
 
 > [!TIP]
 > `Keil / GCC` 与 `J-Link / OpenOCD / probe-rs` 可自由正交组合，六种搭配均可开箱即用。
@@ -130,7 +156,7 @@ npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 
 # 只安装需要的 skill
-npx skills add https://github.com/1chuxian1/embedded-agent --skill c4-jlink -g -y
+npx skills add https://github.com/1chuxian1/embedded-agent --skill c2-jlink -g -y
 
 # 管理
 npx skills ls -g        # 查看已安装
@@ -201,9 +227,9 @@ CLI 参数  ──►  skill/config.json（工具路径、硬件参数）
 ```
 
 > [!NOTE]
-> 目录名带阶段前缀（`c` 构建烧录 / `d` 调试 / `x` 横切工具 / `w` 编排），一眼看出执行顺序。
-> 但 `.embedded-agent/config.json` 的配置段名与 `--build-backend` 等 CLI 取值仍使用不带前缀的短名
-> （`keil`、`jlink`、`probe-rs`…），已有工程配置不需要迁移。
+> 目录名、`SKILL.md` 的 `name`、`.embedded-agent/config.json` 的配置段名、以及 `--build-backend`
+> 等 CLI 取值，全部使用同一套带阶段前缀的名字（`c` 构建烧录 / `d` 调试与观测 / `w` 编排），
+> 只有一套命名，不存在别名或映射表。
 
 **统一日志目录：**
 
@@ -231,15 +257,15 @@ workspace/
 | Skill | 依赖 |
 |---|---|
 | c1-keil | Keil MDK (UV4.exe) |
-| c2-gcc | CMake · Ninja/Make · ARM GNU Toolchain |
-| c4-jlink | SEGGER J-Link Software · arm-none-eabi-gdb |
-| c5-openocd | OpenOCD · 调试器驱动 (ST-Link / CMSIS-DAP / DAPLink / FTDI) |
-| c6-probe-rs | probe-rs CLI · arm-none-eabi-gdb |
-| x1-serial | pyserial · USB 转串口驱动 |
-| x2-can | python-can · cantools · pyserial · USB-CAN 驱动 |
-| x3-net | Wireshark (tshark) · Npcap |
-| x4-ssh | OpenSSH 客户端 (`ssh` / `scp` / `ssh-keygen`) |
-| x5-terminal | pyserial（串口后端）· OpenSSH 客户端（SSH 后端） |
+| c1-gcc | CMake · Ninja/Make · ARM GNU Toolchain |
+| c2-jlink | SEGGER J-Link Software · arm-none-eabi-gdb |
+| c2-openocd | OpenOCD · 调试器驱动 (ST-Link / CMSIS-DAP / DAPLink / FTDI) |
+| c2-probe-rs | probe-rs CLI · arm-none-eabi-gdb |
+| d1-serial | pyserial · USB 转串口驱动 |
+| d1-can | python-can · cantools · pyserial · USB-CAN 驱动 |
+| d1-net | Wireshark (tshark) · Npcap |
+| d2-ssh | OpenSSH 客户端 (`ssh` / `scp` / `ssh-keygen`) |
+| d2-terminal | pyserial（串口后端）· OpenSSH 客户端（SSH 后端） |
 
 > 除 CAN、串口和 terminal 的串口后端外，所有 Skill 均基于 Python 标准库实现，无需额外安装 Python 依赖。
 
@@ -255,29 +281,16 @@ workspace/
 | Skill | 状态 |
 |---|:---:|
 | c1-keil | ✅ 已完成测试 |
-| c2-gcc | ✅ 已完成测试 |
-| platformio | 🔧 待支持 |
-| c4-jlink | ✅ 已完成测试 |
-| c5-openocd | ✅ 已完成测试 |
-| c6-probe-rs | ✅ 已完成测试 |
-| pyocd | 🔧 待支持 |
-| x1-serial | ✅ 已完成测试 |
-| x3-net | ✅ 已完成测试 |
-| x2-can | 🔧 待测试 |
-| x4-ssh | ✅ 已完成测试 |
-| x5-terminal | 🔧 待硬件测试 |
+| c1-gcc | ✅ 已完成测试 |
+| c1-eide | 🔧 待测试 |
+| c2-jlink | ✅ 已完成测试 |
+| c2-openocd | ✅ 已完成测试 |
+| c2-probe-rs | ✅ 已完成测试 |
+| d1-serial | ✅ 已完成测试 |
+| d1-can | 🔧 待测试 |
+| d1-net | ✅ 已完成测试 |
+| d2-ssh | ✅ 已完成测试 |
+| d2-terminal | 🔧 待硬件测试 |
 | w1-workflow | ✅ 已完成测试 |
-
----
-
-## Star History
-
-<a href="https://star-history.dera.page/#1chuxian1/embedded-agent&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=1chuxian1/embedded-agent&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=1chuxian1/embedded-agent&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=1chuxian1/embedded-agent&type=date&legend=top-left" />
- </picture>
-</a>
-
-欢迎提 Issue 和 PR。感谢 [Linux.do](https://linux.do/) 社区支持。
+| platformio | 🔧 待支持 |
+| pyocd | 🔧 待支持 |

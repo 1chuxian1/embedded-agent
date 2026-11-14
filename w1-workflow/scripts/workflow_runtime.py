@@ -1,4 +1,4 @@
-"""workflow skill 私有运行时工具。"""
+"""w1-workflow skill 私有运行时工具。"""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typing import Any
 STATE_DIR_NAME = ".embedded-agent"
 STATE_FILE_NAME = "state.json"
 PROJECT_CONFIG_FILE_NAME = "config.json"
-SKILL_NAME = "workflow"
+SKILL_NAME = "w1-workflow"
 LEGACY_WORKFLOW_KEYS = {"preferred_build", "preferred_flash", "preferred_debug", "preferred_observe"}
 
 
@@ -62,7 +62,7 @@ def load_project_config(workspace: str | None = None) -> dict:
     """从 workspace/.embedded-agent/config.json 读取 workflow 的工程级配置
 
     参数: workspace - 工作区路径，None 时使用 cwd
-    返回: config["workflow"] 部分
+    返回: config["w1-workflow"] 部分
     """
     ws = workspace_root(workspace)
     config_file = ws / STATE_DIR_NAME / PROJECT_CONFIG_FILE_NAME
@@ -132,8 +132,8 @@ def load_effective_project_config(workspace: str | None = None, config_path: str
         raise FileNotFoundError(f"配置文件不存在: {resolved_path}")
 
     compat_config = load_json_file_strict(resolved_path)
-    if compat_config and "workflow" not in compat_config and LEGACY_WORKFLOW_KEYS.intersection(compat_config):
-        compat_config = {"workflow": compat_config}
+    if compat_config and SKILL_NAME not in compat_config and LEGACY_WORKFLOW_KEYS.intersection(compat_config):
+        compat_config = {SKILL_NAME: compat_config}
     return merge_project_config(full_config, compat_config), str(resolved_path)
 
 

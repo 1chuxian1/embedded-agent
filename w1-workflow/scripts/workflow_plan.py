@@ -53,7 +53,7 @@ def main() -> None:
             status="error",
             action="plan",
             summary=str(exc),
-            context=parameter_context(provider="workflow", workspace=str(workspace)),
+            context=parameter_context(provider="w1-workflow", workspace=str(workspace)),
             error={"code": "invalid_config", "message": str(exc)},
             timing=make_timing(started_at, (__import__("time").time() - started_ts) * 1000),
         )
@@ -63,17 +63,17 @@ def main() -> None:
             print(f"错误: {exc}", file=sys.stderr)
         sys.exit(1)
 
-    workflow_config = full_config.get("workflow", {})
+    workflow_config = full_config.get("w1-workflow", {})
     state = load_workspace_state(str(workspace))
     discovery = discover_projects(workspace)
 
     build_candidates = []
     if discovery["keil_projects"]:
-        build_candidates.append("keil")
+        build_candidates.append("c1-keil")
     if discovery["gcc_projects"]:
-        build_candidates.append("gcc")
+        build_candidates.append("c1-gcc")
     if discovery["eide_projects"]:
-        build_candidates.append("eide")
+        build_candidates.append("c1-eide")
 
     # 从配置中读取 preferred 设置
     preferred = {
@@ -90,12 +90,12 @@ def main() -> None:
         details={
             "workspace": str(workspace),
             "build_candidates": build_candidates,
-            "flash_candidates": ["jlink", "openocd", "probe-rs"],
-            "debug_candidates": ["jlink", "openocd", "probe-rs"],
-            "observe_candidates": ["jlink:rtt", "openocd:semihosting", "jlink:swo", "openocd:itm", "probe-rs:rtt"],
+            "flash_candidates": ["c2-jlink", "c2-openocd", "c2-probe-rs"],
+            "debug_candidates": ["c2-jlink", "c2-openocd", "c2-probe-rs"],
+            "observe_candidates": ["c2-jlink:rtt", "c2-openocd:semihosting", "c2-jlink:swo", "c2-openocd:itm", "c2-probe-rs:rtt"],
             "preferred": preferred,
         },
-        context=parameter_context(provider="workflow", workspace=str(workspace), config_path=config_path),
+        context=parameter_context(provider="w1-workflow", workspace=str(workspace), config_path=config_path),
         metrics={
             "keil_projects": len(discovery["keil_projects"]),
             "gcc_projects": len(discovery["gcc_projects"]),

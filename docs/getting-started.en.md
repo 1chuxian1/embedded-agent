@@ -36,8 +36,8 @@ npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 > The screenshot above is the original installation demo from the upstream repository; its `Source` line still shows `zhinkgit/embeddedskills`. It is kept only to illustrate the workflow — please use this repository's URL shown above when installing.
 
 ```bash
-# Install only specific skill (e.g., only c5-openocd)
-npx skills add https://github.com/1chuxian1/embedded-agent --skill c5-openocd -g -y
+# Install only specific skill (e.g., only c2-openocd)
+npx skills add https://github.com/1chuxian1/embedded-agent --skill c2-openocd -g -y
 
 # Management
 npx skills ls -g        # List installed
@@ -77,7 +77,7 @@ Common Skill directories reference:
 
 ## 2. Verify Installation
 
-After installation, type `/` in the AI assistant. If you see command descriptions for OpenOCD (c5-openocd), c1-keil, etc., the installation is successful.
+After installation, type `/` in the AI assistant. If you see command descriptions for OpenOCD (c2-openocd), c1-keil, etc., the installation is successful.
 
 ![Slash command verification](Zassets/局部截取_20260415_222146.png)
 
@@ -131,11 +131,11 @@ The Skill's `description` field defines trigger keywords. The AI automatically r
 
 | You Say | AI Triggered Skill |
 |---|:---:|
-| "Help me compile" | `c1-keil` or `c2-gcc` |
-| "Flash to the board" | `c5-openocd` or `c4-jlink` |
-| "Check serial output" | `x1-serial` |
-| "Step through debugging" | `c5-openocd` or `c4-jlink` |
-| "Look at registers" | `c5-openocd` or `c4-jlink` |
+| "Help me compile" | `c1-keil` or `c1-gcc` |
+| "Flash to the board" | `c2-openocd` or `c2-jlink` |
+| "Check serial output" | `d1-serial` |
+| "Step through debugging" | `c2-openocd` or `c2-jlink` |
+| "Look at registers" | `c2-openocd` or `c2-jlink` |
 | "One-click compile, flash, and debug" | `w1-workflow` |
 
 <br>
@@ -162,25 +162,25 @@ Each invocation result is automatically recorded in the `.embedded-agent/` folde
 
 ## 6. Complete Closed-Loop Workflow
 
-```mermaid
-flowchart TD
-    A["💬 Requirements Discussion"] --> B["✍️ Code Generation & Optimization"]
-    B --> C["🔨 Auto Compile c1-keil build / c2-gcc build"]
-    C -->|Errors| D["🤖 AI Reads Compiler Errors"]
-    D --> B
-    C -->|Success| E["⚡ Auto Flash openocd flash / jlink flash"]
-    E --> F["🔬 Auto Debug & Verify"]
-    F -->|Anomaly| G["🤖 AI Reads Debug Info"]
-    G --> B
-    F -->|Normal| H["✅ Submit Final Code"]
-
-    style A fill:#4CAF50,color:#fff
-    style H fill:#4CAF50,color:#fff
-    style C fill:#2196F3,color:#fff
-    style E fill:#2196F3,color:#fff
-    style F fill:#FF9800,color:#fff
-    style D fill:#f44336,color:#fff
-    style G fill:#f44336,color:#fff
+```text
+💬 Requirements
+   │
+   ▼
+✍️ Code generation & refinement     ←── loop back here on any failure
+   │
+   ▼
+🔨 Build   c1-keil / c1-gcc / c1-eide
+   │
+   │   build failed → 🤖 AI reads the errors → back to "Code generation"
+   ▼
+⚡ Flash   c2-jlink / c2-openocd / c2-probe-rs
+   │
+   ▼
+🔬 Debug & verify   d1-serial logs / c2-jlink breakpoints
+   │
+   │   anomaly → 🤖 AI reads debug output → back to "Code generation"
+   ▼
+✅ Commit
 ```
 
 When debugging reveals issues, the AI automatically forms a closed loop of **read error → modify code → recompile → reflash → redebug** without human intervention.
@@ -194,8 +194,8 @@ When debugging reveals issues, the AI automatically forms a closed loop of **rea
 2. AI reads code and locates baud rate configuration error (`9600` written as `96000`)
 3. AI corrects baud rate configuration
 4. AI calls `c1-keil build` to recompile
-5. AI calls `c5-openocd flash` to reflash
-6. AI calls `x1-serial monitor` to verify again
+5. AI calls `c2-openocd flash` to reflash
+6. AI calls `d1-serial monitor` to verify again
 7. Serial output is normal, closed loop complete
 
 </details>

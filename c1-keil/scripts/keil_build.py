@@ -507,7 +507,7 @@ def main() -> None:
             summary=str(exc),
             details={},
             context=parameter_context(
-                provider="keil",
+                provider="c1-keil",
                 workspace=str(workspace),
                 parameter_sources=parameter_sources,
             ),
@@ -527,7 +527,7 @@ def main() -> None:
             summary="最近构建不可用于 flash",
             details={"project": project, "target": target, "log_dir": log_dir},
             context=parameter_context(
-                provider="keil",
+                provider="c1-keil",
                 workspace=str(workspace),
                 parameter_sources=parameter_sources,
             ),
@@ -560,7 +560,7 @@ def main() -> None:
             summary=raw_result["error"]["message"],
             details=raw_result.get("details", {}),
             context=parameter_context(
-                provider="keil",
+                provider="c1-keil",
                 workspace=str(workspace),
                 parameter_sources=parameter_sources,
             ),
@@ -585,7 +585,7 @@ def main() -> None:
             state_info = update_state_entry(
                 "last_build",
                 {
-                    "provider": "keil",
+                    "provider": "c1-keil",
                     "action": args.action,
                     "project": project,
                     "target": target,
@@ -599,7 +599,7 @@ def main() -> None:
             state_info = update_state_entry(
                 "last_flash",
                 {
-                    "provider": "keil",
+                    "provider": "c1-keil",
                     "action": args.action,
                     "project": project,
                     "target": target,
@@ -627,7 +627,7 @@ def main() -> None:
             summary=summary,
             details=details,
             context=parameter_context(
-                provider="keil",
+                provider="c1-keil",
                 workspace=str(workspace),
                 parameter_sources=parameter_sources,
             ),

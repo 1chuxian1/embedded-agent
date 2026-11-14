@@ -32,27 +32,15 @@ from workflow_runtime import (  # noqa: E402
 
 PYTHON_EXE = sys.executable
 
-# 技能标识 -> 目录名。目录名带阶段前缀（c 构建烧录 / d 调试 / x 横切 / w 编排），
-# 但配置段名、CLI 取值仍使用不带前缀的标识，避免破坏已有工程配置。
-SKILL_DIRS = {
-    "keil": "c1-keil",
-    "gcc": "c2-gcc",
-    "eide": "c3-eide",
-    "jlink": "c4-jlink",
-    "openocd": "c5-openocd",
-    "probe-rs": "c6-probe-rs",
-    "serial": "x1-serial",
-    "can": "x2-can",
-    "net": "x3-net",
-    "ssh": "x4-ssh",
-    "terminal": "x5-terminal",
-    "workflow": "w1-workflow",
-}
+# 目录名即技能标识：带阶段前缀（c 构建烧录 / d 调试与观测 / w 编排），
+# 与 .embedded-agent/config.json 的配置段名、CLI 取值完全一致，只有一套名字。
+BUILD_SKILLS = ("c1-keil", "c1-gcc", "c1-eide")
+PROBE_SKILLS = ("c2-jlink", "c2-openocd", "c2-probe-rs")
 
 
 def skill_script(skill: str, script: str) -> str:
     """返回某技能目录下脚本的绝对路径。"""
-    return str(ROOT_DIR / SKILL_DIRS[skill] / "scripts" / script)
+    return str(ROOT_DIR / skill / "scripts" / script)
 
 
 
@@ -92,9 +80,9 @@ def _workflow_state_details(action: str, result: dict) -> dict:
 
 def discover_projects(root: Path) -> dict:
     return {
-        "keil": sorted(str(path.resolve()) for path in root.rglob("*.uvprojx")),
-        "gcc": sorted(str(path.parent.resolve()) for path in root.rglob("CMakePresets.json")),
-        "eide": sorted(str(path.parents[1].resolve()) for path in root.rglob(".eide/eide.yml")),
+        "c1-keil": sorted(str(path.resolve()) for path in root.rglob("*.uvprojx")),
+        "c1-gcc": sorted(str(path.parent.resolve()) for path in root.rglob("CMakePresets.json")),
+        "c1-eide": sorted(str(path.parents[1].resolve()) for path in root.rglob(".eide/eide.yml")),
     }
 
 
@@ -107,16 +95,16 @@ def _single_or_error(items: list[str], label: str) -> tuple[str | None, dict | N
 
 
 def _is_openocd_ready(full_config: dict) -> bool:
-    openocd_cfg = full_config.get("openocd", {})
+    openocd_cfg = full_config.get("c2-openocd", {})
     return bool(openocd_cfg.get("board") or (openocd_cfg.get("interface") and openocd_cfg.get("target")))
 
 
 def _is_jlink_ready(full_config: dict) -> bool:
-    return bool((full_config.get("jlink") or {}).get("device"))
+    return bool((full_config.get("c2-jlink") or {}).get("device"))
 
 
 def _is_probe_rs_ready(full_config: dict) -> bool:
-    return bool((full_config.get("probe-rs") or {}).get("chip"))
+    return bool((full_config.get("c2-probe-rs") or {}).get("chip"))
 
 
 def _select_backend(explicit: str | None, preferred: str | None, ready_backends: list[str], action: str) -> tuple[str | None, dict | None]:
@@ -163,7 +151,7 @@ def select_build_backend(workflow_config: dict, discovery: dict, explicit: str |
     backend = explicit or workflow_config.get("preferred_build") or "auto"
     if backend != "auto":
         return backend, None
-    candidates = [name for name in ("keil", "gcc", "eide") if discovery[name]]
+    candidates = [name for name in ("c1-keil", "c1-gcc", "c1-eide") if discovery[name]]
     if len(candidates) == 1:
         return candidates[0], None
     if len(candidates) > 1:
@@ -172,10 +160,10 @@ def select_build_backend(workflow_config: dict, discovery: dict, explicit: str |
 
 
 def build_eide_project(workspace: Path, full_config: dict, discovery: dict) -> dict:
-    eide_config = full_config.get("eide", {})
+    eide_config = full_config.get("c1-eide", {})
     project = eide_config.get("project")
     if not project:
-        project, error = _single_or_error(discovery["eide"], "EIDE 工程")
+        project, error = _single_or_error(discovery["c1-eide"], "EIDE 工程")
         if error:
             return {"status": "error", "action": "build", "error": error}
 
@@ -185,7 +173,7 @@ def build_eide_project(workspace: Path, full_config: dict, discovery: dict) -> d
 
     cmd = [
         PYTHON_EXE,
-        skill_script("eide", "eide_build.py"),
+        skill_script("c1-eide", "eide_build.py"),
         "build",
         "--workspace",
         str(workspace),
@@ -198,25 +186,25 @@ def build_eide_project(workspace: Path, full_config: dict, discovery: dict) -> d
     log_dir = eide_config.get("log_dir")
     if log_dir:
         cmd.extend(["--log-dir", log_dir])
-    return _with_backend(run_json(cmd, workspace), "eide")
+    return _with_backend(run_json(cmd, workspace), "c1-eide")
 
 
 def build_project(workspace: Path, full_config: dict, discovery: dict, backend: str | None) -> dict:
-    workflow_config = full_config.get("workflow", {})
+    workflow_config = full_config.get("w1-workflow", {})
     selected, error = select_build_backend(workflow_config, discovery, backend)
     if error:
         return {"status": "error", "action": "build", "error": error}
 
-    if selected == "keil":
-        keil_config = full_config.get("keil", {})
+    if selected == "c1-keil":
+        keil_config = full_config.get("c1-keil", {})
         project = keil_config.get("project")
         if not project:
-            project, error = _single_or_error(discovery["keil"], "Keil 工程")
+            project, error = _single_or_error(discovery["c1-keil"], "Keil 工程")
             if error:
                 return {"status": "error", "action": "build", "error": error}
         cmd = [
             PYTHON_EXE,
-            skill_script("keil", "keil_build.py"),
+            skill_script("c1-keil", "keil_build.py"),
             "build",
             "--workspace",
             str(workspace),
@@ -232,13 +220,13 @@ def build_project(workspace: Path, full_config: dict, discovery: dict, backend: 
             cmd.extend(["--uv4", uv4_exe])
         return _with_backend(run_json(cmd, workspace), selected)
 
-    if selected == "eide":
+    if selected == "c1-eide":
         return build_eide_project(workspace, full_config, discovery)
 
-    gcc_config = full_config.get("gcc", {})
+    gcc_config = full_config.get("c1-gcc", {})
     project = gcc_config.get("project")
     if not project:
-        project, error = _single_or_error(discovery["gcc"], "GCC 工程")
+        project, error = _single_or_error(discovery["c1-gcc"], "GCC 工程")
         if error:
             return {"status": "error", "action": "build", "error": error}
     preset = gcc_config.get("preset")
@@ -246,7 +234,7 @@ def build_project(workspace: Path, full_config: dict, discovery: dict, backend: 
         return {"status": "error", "action": "build", "error": {"code": "missing_preset", "message": "需要在 .embedded-agent/config.json 的 gcc 段配置 preset"}}
     cmd = [
         PYTHON_EXE,
-        skill_script("gcc", "gcc_build.py"),
+        skill_script("c1-gcc", "gcc_build.py"),
         "build",
         "--workspace",
         str(workspace),
@@ -263,11 +251,11 @@ def build_project(workspace: Path, full_config: dict, discovery: dict, backend: 
 
 
 def flash_project(workspace: Path, full_config: dict, state: dict, explicit: str | None) -> dict:
-    workflow_config = full_config.get("workflow", {})
+    workflow_config = full_config.get("w1-workflow", {})
     selected, error = _select_backend(
         explicit,
         workflow_config.get("preferred_flash"),
-        [name for name, ready in (("openocd", _is_openocd_ready(full_config)), ("jlink", _is_jlink_ready(full_config)), ("probe-rs", _is_probe_rs_ready(full_config))) if ready],
+        [name for name, ready in (("c2-openocd", _is_openocd_ready(full_config)), ("c2-jlink", _is_jlink_ready(full_config)), ("c2-probe-rs", _is_probe_rs_ready(full_config))) if ready],
         "flash",
     )
     if error:
@@ -279,11 +267,11 @@ def flash_project(workspace: Path, full_config: dict, state: dict, explicit: str
     if not flash_file:
         return {"status": "error", "action": "flash", "error": {"code": "missing_last_build", "message": "未找到 last_build.flash_file，请先执行 workflow build"}}
 
-    if selected == "openocd":
-        openocd_cfg = full_config.get("openocd", {})
+    if selected == "c2-openocd":
+        openocd_cfg = full_config.get("c2-openocd", {})
         cmd = [
             PYTHON_EXE,
-            skill_script("openocd", "openocd_run.py"),
+            skill_script("c2-openocd", "openocd_run.py"),
             "flash",
             "--workspace",
             str(workspace),
@@ -297,15 +285,15 @@ def flash_project(workspace: Path, full_config: dict, state: dict, explicit: str
             cmd.extend(["--interface", openocd_cfg["interface"]])
         if openocd_cfg.get("target"):
             cmd.extend(["--target", openocd_cfg["target"]])
-        return _with_backend(run_json(cmd, workspace), "openocd")
+        return _with_backend(run_json(cmd, workspace), "c2-openocd")
 
-    if selected == "jlink":
-        jlink_cfg = full_config.get("jlink", {})
+    if selected == "c2-jlink":
+        jlink_cfg = full_config.get("c2-jlink", {})
         if not jlink_cfg.get("device"):
             return {"status": "error", "action": "flash", "error": {"code": "missing_device", "message": "使用 jlink flash 时需要在 .embedded-agent/config.json 的 jlink 段提供 device"}}
         cmd = [
             PYTHON_EXE,
-            skill_script("jlink", "jlink_exec.py"),
+            skill_script("c2-jlink", "jlink_exec.py"),
             "flash",
             "--file",
             flash_file,
@@ -317,14 +305,14 @@ def flash_project(workspace: Path, full_config: dict, state: dict, explicit: str
             cmd.extend(["--interface", jlink_cfg["interface"]])
         if jlink_cfg.get("speed"):
             cmd.extend(["--speed", str(jlink_cfg["speed"])])
-        return _with_backend(run_json(cmd, workspace), "jlink")
+        return _with_backend(run_json(cmd, workspace), "c2-jlink")
 
-    probe_rs_cfg = full_config.get("probe-rs", {})
+    probe_rs_cfg = full_config.get("c2-probe-rs", {})
     if not probe_rs_cfg.get("chip"):
         return {"status": "error", "action": "flash", "error": {"code": "missing_chip", "message": "使用 probe-rs flash 时需要在 .embedded-agent/config.json 的 probe-rs 段提供 chip"}}
     cmd = [
         PYTHON_EXE,
-        skill_script("probe-rs", "probe_rs_exec.py"),
+        skill_script("c2-probe-rs", "probe_rs_exec.py"),
         "flash",
         "--workspace",
         str(workspace),
@@ -342,15 +330,15 @@ def flash_project(workspace: Path, full_config: dict, state: dict, explicit: str
         cmd.extend(["--speed", str(probe_rs_cfg["speed"])])
     if probe_rs_cfg.get("connect_under_reset"):
         cmd.append("--connect-under-reset")
-    return _with_backend(run_json(cmd, workspace), "probe-rs")
+    return _with_backend(run_json(cmd, workspace), "c2-probe-rs")
 
 
 def debug_project(workspace: Path, full_config: dict, state: dict, explicit: str | None) -> dict:
-    workflow_config = full_config.get("workflow", {})
+    workflow_config = full_config.get("w1-workflow", {})
     selected, error = _select_backend(
         explicit,
         workflow_config.get("preferred_debug"),
-        [name for name, ready in (("openocd", _is_openocd_ready(full_config)), ("jlink", _is_jlink_ready(full_config)), ("probe-rs", _is_probe_rs_ready(full_config))) if ready],
+        [name for name, ready in (("c2-openocd", _is_openocd_ready(full_config)), ("c2-jlink", _is_jlink_ready(full_config)), ("c2-probe-rs", _is_probe_rs_ready(full_config))) if ready],
         "debug",
     )
     if error:
@@ -362,11 +350,11 @@ def debug_project(workspace: Path, full_config: dict, state: dict, explicit: str
     if not debug_file:
         return {"status": "error", "action": "build-debug", "error": {"code": "missing_last_build", "message": "未找到 last_build.debug_file，请先执行 workflow build"}}
 
-    if selected == "openocd":
-        openocd_cfg = full_config.get("openocd", {})
+    if selected == "c2-openocd":
+        openocd_cfg = full_config.get("c2-openocd", {})
         cmd = [
             PYTHON_EXE,
-            skill_script("openocd", "openocd_gdb.py"),
+            skill_script("c2-openocd", "openocd_gdb.py"),
             "crash-report",
             "--workspace",
             str(workspace),
@@ -382,15 +370,15 @@ def debug_project(workspace: Path, full_config: dict, state: dict, explicit: str
             cmd.extend(["--target", openocd_cfg["target"]])
         if openocd_cfg.get("gdb_exe"):
             cmd.extend(["--gdb-exe", openocd_cfg["gdb_exe"]])
-        return _with_backend(run_json(cmd, workspace), "openocd")
+        return _with_backend(run_json(cmd, workspace), "c2-openocd")
 
-    if selected == "jlink":
-        jlink_cfg = full_config.get("jlink", {})
+    if selected == "c2-jlink":
+        jlink_cfg = full_config.get("c2-jlink", {})
         if not jlink_cfg.get("device"):
             return {"status": "error", "action": "build-debug", "error": {"code": "missing_device", "message": "使用 jlink gdb 时需要在 .embedded-agent/config.json 的 jlink 段提供 device"}}
         cmd = [
             PYTHON_EXE,
-            skill_script("jlink", "jlink_gdb.py"),
+            skill_script("c2-jlink", "jlink_gdb.py"),
             "crash-report",
             "--workspace",
             str(workspace),
@@ -404,14 +392,14 @@ def debug_project(workspace: Path, full_config: dict, state: dict, explicit: str
             cmd.extend(["--interface", jlink_cfg["interface"]])
         if jlink_cfg.get("speed"):
             cmd.extend(["--speed", str(jlink_cfg["speed"])])
-        return _with_backend(run_json(cmd, workspace), "jlink")
+        return _with_backend(run_json(cmd, workspace), "c2-jlink")
 
-    probe_rs_cfg = full_config.get("probe-rs", {})
+    probe_rs_cfg = full_config.get("c2-probe-rs", {})
     if not probe_rs_cfg.get("chip"):
         return {"status": "error", "action": "build-debug", "error": {"code": "missing_chip", "message": "使用 probe-rs gdb 时需要在 .embedded-agent/config.json 的 probe-rs 段提供 chip"}}
     cmd = [
         PYTHON_EXE,
-        skill_script("probe-rs", "probe_rs_gdb.py"),
+        skill_script("c2-probe-rs", "probe_rs_gdb.py"),
         "crash-report",
         "--workspace",
         str(workspace),
@@ -429,25 +417,25 @@ def debug_project(workspace: Path, full_config: dict, state: dict, explicit: str
         cmd.extend(["--speed", str(probe_rs_cfg["speed"])])
     if probe_rs_cfg.get("connect_under_reset"):
         cmd.append("--connect-under-reset")
-    return _with_backend(run_json(cmd, workspace), "probe-rs")
+    return _with_backend(run_json(cmd, workspace), "c2-probe-rs")
 
 
 def observe_project(workspace: Path, full_config: dict, explicit: str | None) -> dict:
-    workflow_config = full_config.get("workflow", {})
+    workflow_config = full_config.get("w1-workflow", {})
     selected, error = _select_backend(
         explicit,
         workflow_config.get("preferred_observe"),
-        [name for name, ready in (("openocd", _is_openocd_ready(full_config)), ("jlink", _is_jlink_ready(full_config)), ("probe-rs", _is_probe_rs_ready(full_config))) if ready],
+        [name for name, ready in (("c2-openocd", _is_openocd_ready(full_config)), ("c2-jlink", _is_jlink_ready(full_config)), ("c2-probe-rs", _is_probe_rs_ready(full_config))) if ready],
         "observe",
     )
     if error:
         return {"status": "error", "action": "observe", "error": error}
 
-    if selected == "openocd":
-        openocd_cfg = full_config.get("openocd", {})
+    if selected == "c2-openocd":
+        openocd_cfg = full_config.get("c2-openocd", {})
         cmd = [
             PYTHON_EXE,
-            skill_script("openocd", "openocd_semihosting.py"),
+            skill_script("c2-openocd", "openocd_semihosting.py"),
             "--workspace",
             str(workspace),
             "--json",
@@ -458,29 +446,29 @@ def observe_project(workspace: Path, full_config: dict, explicit: str | None) ->
             cmd.extend(["--interface", openocd_cfg["interface"]])
         if openocd_cfg.get("target"):
             cmd.extend(["--target", openocd_cfg["target"]])
-        return {"status": "ok", "action": "observe", "summary": "已生成 openocd semihosting 观察命令", "details": {"command": cmd, "backend": "openocd"}}
+        return {"status": "ok", "action": "observe", "summary": "已生成 openocd semihosting 观察命令", "details": {"command": cmd, "backend": "c2-openocd"}}
 
-    if selected == "jlink":
-        jlink_cfg = full_config.get("jlink", {})
+    if selected == "c2-jlink":
+        jlink_cfg = full_config.get("c2-jlink", {})
         if not jlink_cfg.get("device"):
             return {"status": "error", "action": "observe", "error": {"code": "missing_device", "message": "使用 jlink 观测时需要在 .embedded-agent/config.json 的 jlink 段提供 device"}}
         cmd = [
             PYTHON_EXE,
-            skill_script("jlink", "jlink_rtt.py"),
+            skill_script("c2-jlink", "jlink_rtt.py"),
             "--workspace",
             str(workspace),
             "--device",
             jlink_cfg["device"],
             "--json",
         ]
-        return {"status": "ok", "action": "observe", "summary": "已生成 jlink RTT 观察命令", "details": {"command": cmd, "backend": "jlink"}}
+        return {"status": "ok", "action": "observe", "summary": "已生成 jlink RTT 观察命令", "details": {"command": cmd, "backend": "c2-jlink"}}
 
-    probe_rs_cfg = full_config.get("probe-rs", {})
+    probe_rs_cfg = full_config.get("c2-probe-rs", {})
     if not probe_rs_cfg.get("chip"):
         return {"status": "error", "action": "observe", "error": {"code": "missing_chip", "message": "使用 probe-rs 观测时需要在 .embedded-agent/config.json 的 probe-rs 段提供 chip"}}
     cmd = [
         PYTHON_EXE,
-        skill_script("probe-rs", "probe_rs_rtt.py"),
+        skill_script("c2-probe-rs", "probe_rs_rtt.py"),
         "--workspace",
         str(workspace),
         "--chip",
@@ -495,17 +483,17 @@ def observe_project(workspace: Path, full_config: dict, explicit: str | None) ->
         cmd.extend(["--speed", str(probe_rs_cfg["speed"])])
     if probe_rs_cfg.get("connect_under_reset"):
         cmd.append("--connect-under-reset")
-    return {"status": "ok", "action": "observe", "summary": "已生成 probe-rs RTT 观察命令", "details": {"command": cmd, "backend": "probe-rs"}}
+    return {"status": "ok", "action": "observe", "summary": "已生成 probe-rs RTT 观察命令", "details": {"command": cmd, "backend": "c2-probe-rs"}}
 
 
 def diagnose(workspace: Path, full_config: dict, discovery: dict, state: dict) -> dict:
-    workflow_config = full_config.get("workflow", {})
+    workflow_config = full_config.get("w1-workflow", {})
     hints = []
-    if not discovery["keil"] and not discovery["gcc"] and not discovery["eide"]:
+    if not discovery["c1-keil"] and not discovery["c1-gcc"] and not discovery["c1-eide"]:
         hints.append("当前 workspace 未发现 Keil/GCC/EIDE 工程")
     if not get_state_entry(state, "last_build"):
         hints.append("尚未生成 last_build，后续 flash/debug 无法自动串联")
-    if workflow_config.get("preferred_build") == "auto" and sum(1 for k in ("keil", "gcc", "eide") if discovery[k]) > 1:
+    if workflow_config.get("preferred_build") == "auto" and sum(1 for k in ("c1-keil", "c1-gcc", "c1-eide") if discovery[k]) > 1:
         hints.append("同时存在多个构建后端（Keil/GCC/EIDE），建议在 .embedded-agent/config.json 的 workflow 段固定 preferred_build")
     return {
         "status": "ok",
@@ -530,10 +518,10 @@ def main() -> None:
     parser.add_argument("action", choices=["plan", "build", "build-flash", "build-debug", "observe", "diagnose"])
     parser.add_argument("--workspace", default=None, help="workspace 根目录，默认当前目录")
     parser.add_argument("--config", default=None, help="workflow config.json 路径（已废弃，仅保留兼容性）")
-    parser.add_argument("--build-backend", choices=["auto", "keil", "gcc", "eide"], default=None)
-    parser.add_argument("--flash-backend", choices=["auto", "jlink", "openocd", "probe-rs"], default=None)
-    parser.add_argument("--debug-backend", choices=["auto", "jlink", "openocd", "probe-rs"], default=None)
-    parser.add_argument("--observe-backend", choices=["auto", "jlink", "openocd", "probe-rs"], default=None)
+    parser.add_argument("--build-backend", choices=["auto", "c1-keil", "c1-gcc", "c1-eide"], default=None)
+    parser.add_argument("--flash-backend", choices=["auto", "c2-jlink", "c2-openocd", "c2-probe-rs"], default=None)
+    parser.add_argument("--debug-backend", choices=["auto", "c2-jlink", "c2-openocd", "c2-probe-rs"], default=None)
+    parser.add_argument("--observe-backend", choices=["auto", "c2-jlink", "c2-openocd", "c2-probe-rs"], default=None)
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args()
 
@@ -547,7 +535,7 @@ def main() -> None:
             status="error",
             action=args.action,
             summary=str(exc),
-            context=parameter_context(provider="workflow", workspace=str(workspace)),
+            context=parameter_context(provider="w1-workflow", workspace=str(workspace)),
             error={"code": "invalid_config", "message": str(exc)},
             timing=make_timing(started_at, (time.time() - started_ts) * 1000),
         )
@@ -557,7 +545,7 @@ def main() -> None:
             print(f"[workflow {args.action}] {wrapped['summary']}")
         sys.exit(1)
 
-    workflow_config = full_config.get("workflow", {})
+    workflow_config = full_config.get("w1-workflow", {})
     state = load_workspace_state(str(workspace))
     discovery = discover_projects(workspace)
 
@@ -565,7 +553,7 @@ def main() -> None:
     used_backends = {}
 
     if args.action == "plan":
-        cmd = [PYTHON_EXE, skill_script("workflow", "workflow_plan.py"), "--workspace", str(workspace), "--json"]
+        cmd = [PYTHON_EXE, skill_script("w1-workflow", "workflow_plan.py"), "--workspace", str(workspace), "--json"]
         if config_path:
             cmd.extend(["--config", config_path])
         result = run_json(cmd, workspace)
@@ -634,7 +622,7 @@ def main() -> None:
         action=args.action,
         summary=result.get("summary") or (result.get("error") or {}).get("message") or "workflow 执行完成",
         details=result.get("details", {}),
-        context=parameter_context(provider="workflow", workspace=str(workspace), config_path=config_path),
+        context=parameter_context(provider="w1-workflow", workspace=str(workspace), config_path=config_path),
         error=result.get("error"),
         timing=make_timing(started_at, (time.time() - started_ts) * 1000),
     )

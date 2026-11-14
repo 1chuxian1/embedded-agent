@@ -35,25 +35,25 @@ Embedded development has a gap that pure software development doesn't have: writ
 
 **embedded-agent hands this loop over to AI:**
 
-```mermaid
-flowchart TD
-    A["💬 Requirements Discussion"] --> B["✍️ Code Generation & Optimization"]
-    B --> C["🔨 Auto Compile c1-keil build / c2-gcc build"]
-    C -->|Errors| D["🤖 AI Reads Compiler Errors"]
-    D --> B
-    C -->|Success| E["⚡ Auto Flash c5-openocd flash / c4-jlink flash / c6-probe-rs flash"]
-    E --> F["🔬 Auto Debug & Verify"]
-    F -->|Anomaly| G["🤖 AI Reads Debug Info"]
-    G --> B
-    F -->|Normal| H["✅ Submit Final Code"]
-
-    style A fill:#4CAF50,color:#fff
-    style H fill:#4CAF50,color:#fff
-    style C fill:#2196F3,color:#fff
-    style E fill:#2196F3,color:#fff
-    style F fill:#FF9800,color:#fff
-    style D fill:#f44336,color:#fff
-    style G fill:#f44336,color:#fff
+```text
+💬 Requirements
+   │
+   ▼
+✍️ Code generation & refinement     ←── loop back here on any failure
+   │
+   ▼
+🔨 Build   c1-keil / c1-gcc / c1-eide
+   │
+   │   build failed → 🤖 AI reads the errors → back to "Code generation"
+   ▼
+⚡ Flash   c2-jlink / c2-openocd / c2-probe-rs
+   │
+   ▼
+🔬 Debug & verify   d1-serial logs / c2-jlink breakpoints
+   │
+   │   anomaly → 🤖 AI reads debug output → back to "Code generation"
+   ▼
+✅ Commit
 ```
 
 | Stage | Traditional AI Assistance | AI + embedded-agent |
@@ -99,22 +99,48 @@ npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 
 ---
 
+## Phase Model: A → E
+
+Skills are organised around the full embedded development loop. **The letter is the phase, the number is the functional step inside it**; when a step has several tool implementations, they share the number and are picked one-of-N:
+
+```text
+C1  Build        c1-keil / c1-gcc / c1-eide           pick one
+C2  Flash        c2-jlink / c2-openocd / c2-probe-rs  pick one
+D1  Observe      d1-serial / d1-can / d1-net          listen to the device
+D2  Interact     d2-ssh / d2-terminal                 log in and drive it
+W1  Orchestrate  w1-workflow
+```
+
+| Phase | Goal | Output | Status |
+|:---:|---|---|:---:|
+| **A** Hardware | Read the schematic: parts, pin muxing, power and reset sequencing | Board description (pins / peripherals / clocks) | ⬜ Planned |
+| **B** Codegen | Generate project skeleton, drivers, and app logic from the board description | Compilable project | ⬜ Planned |
+| **C** Build & Flash | Compile, link, produce an image, write it to the device | Firmware image + flash result | ✅ Done |
+| **D** Debug & Observe | Explain device behaviour: probe debug, serial logs, bus traffic, packet capture, remote access | Root cause or verification result | ✅ Done |
+| **E** Verify & Ship | Host-side unit tests, hardware-in-the-loop regression, archiving and release | Shippable firmware + report | ⬜ Planned |
+
+**C and D are what exists today**: together they form the minimum loop of "compile, flash, observe", orchestrated by `w1-workflow`. A / B / E are still to come.
+
+> Phase D currently covers **observation channels**: `d1-*` passive (serial / CAN / packet capture), `d2-*` interactive (SSH / terminal sessions). CPU-level debugging — breakpoints, stepping, registers, stack traces — still lives in `c2-*` and has no directory of its own yet.
+
+---
+
 ## Skill Overview
 
 | Category | Skill | What It Does | Main Subcommands |
 |:---:|:---:|---|---|
-| 🔨 Build | **c1-keil** | Keil MDK project scan, Target enumeration, compile, rebuild, clean | `scan` `targets` `build` `rebuild` `clean` `flash` |
-| 🔨 Build | **c2-gcc** | CMake-based GCC project configuration, compile, size analysis | `scan` `presets` `configure` `build` `rebuild` `size` |
-| 🔨 Build | **c3-eide** | EIDE project scan, configuration discovery, build, and size analysis | `scan` `configs` `build` `rebuild` `clean` `size` |
-| 🔬 Debug | **c4-jlink** | Flash, read/write memory/registers, RTT/SWO, GDB debug | `flash` `read-mem` `write-mem` `regs` `rtt` `swo` + GDB |
-| 🔬 Debug | **c5-openocd** | Flash, erase, GDB/Telnet, Semihosting/ITM | `flash` `erase` `reset` `gdb-server` `semihosting` `itm` |
-| 🔬 Debug | **c6-probe-rs** | Probe discovery, flashing, reset, memory access, GDB debug, RTT | `list` `info` `flash` `erase` `reset` `read-mem` `write-mem` `gdb` `rtt` |
-| 🔌 Communication | **x1-serial** | Scan serial ports, real-time monitor, send data, hex view | `scan` `monitor` `send` `hex` `log` |
-| 🔌 Communication | **x2-can** | CAN/CAN-FD monitoring, send frames, DBC decode, statistics | `scan` `monitor` `send` `decode` `stats` |
-| 🔌 Communication | **x3-net** | Packet capture analysis, connectivity test, port scan, traffic stats | `capture` `analyze` `ping` `scan` `stats` |
-| 🔌 Communication | **x4-ssh** | SSH config, environment resolution, read-only probes, remote commands, transfers, jump hosts, and tunnels | `list` `find` `resolve` `show` `add` + exec/probe/transfer/tunnel |
-| 🔌 Communication | **x5-terminal** | Bidirectional serial, SSH, and local shell sessions | `start` `send` `read` `attach` `stop` |
-| 🎯 Orchestration | **w1-workflow** | Auto-detect project → Select toolchain → Orchestrate full flow | `plan` `build` `build-flash` `build-debug` `observe` `diagnose` |
+| 🔨 C1 Build | **c1-keil** | Keil MDK project scan, Target enumeration, compile, rebuild, clean | `scan` `targets` `build` `rebuild` `clean` `flash` |
+| 🔨 C1 Build | **c1-gcc** | CMake-based GCC project configuration, compile, size analysis | `scan` `presets` `configure` `build` `rebuild` `size` |
+| 🔨 C1 Build | **c1-eide** | EIDE project scan, configuration discovery, build, and size analysis | `scan` `configs` `build` `rebuild` `clean` `size` |
+| ⚡ C2 Flash | **c2-jlink** | Flash, read/write memory/registers, RTT/SWO, GDB debug | `flash` `read-mem` `write-mem` `regs` `rtt` `swo` + GDB |
+| ⚡ C2 Flash | **c2-openocd** | Flash, erase, GDB/Telnet, Semihosting/ITM | `flash` `erase` `reset` `gdb-server` `semihosting` `itm` |
+| ⚡ C2 Flash | **c2-probe-rs** | Probe discovery, flashing, reset, memory access, GDB debug, RTT | `list` `info` `flash` `erase` `reset` `read-mem` `write-mem` `gdb` `rtt` |
+| 🔬 D1 Observe | **d1-serial** | Scan serial ports, real-time monitor, send data, hex view | `scan` `monitor` `send` `hex` `log` |
+| 🔬 D1 Observe | **d1-can** | CAN/CAN-FD monitoring, send frames, DBC decode, statistics | `scan` `monitor` `send` `decode` `stats` |
+| 🔬 D1 Observe | **d1-net** | Packet capture analysis, connectivity test, port scan, traffic stats | `capture` `analyze` `ping` `scan` `stats` |
+| ⌨ D2 Interact | **d2-ssh** | SSH config, environment resolution, read-only probes, remote commands, transfers, jump hosts, and tunnels | `list` `find` `resolve` `show` `add` + exec/probe/transfer/tunnel |
+| ⌨ D2 Interact | **d2-terminal** | Bidirectional serial, SSH, and local shell sessions | `start` `send` `read` `attach` `stop` |
+| 🎯 W1 Orchestrate | **w1-workflow** | Auto-detect project → Select toolchain → Orchestrate full flow | `plan` `build` `build-flash` `build-debug` `observe` `diagnose` |
 
 > [!TIP]
 > `Keil / GCC` and `J-Link / OpenOCD / probe-rs` can be freely combined orthogonally — all six combinations work out of the box.
@@ -130,7 +156,7 @@ npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 
 # Install only specific skill (e.g., only openocd)
-npx skills add https://github.com/1chuxian1/embedded-agent --skill c5-openocd -g -y
+npx skills add https://github.com/1chuxian1/embedded-agent --skill c2-openocd -g -y
 
 # Management
 npx skills ls -g        # List installed
@@ -204,10 +230,9 @@ CLI args  ──►  skill/config.json (tool paths, hardware params)
 ```
 
 > [!NOTE]
-> Directory names carry a phase prefix (`c` build/flash, `d` debug, `x` cross-cutting tools, `w` orchestration)
-> so the execution order is visible at a glance. Config section names in `.embedded-agent/config.json` and
-> CLI values such as `--build-backend` still use the short unprefixed names (`keil`, `jlink`, `probe-rs`…),
-> so existing project configs need no migration.
+> Directory names, `SKILL.md` `name` fields, `.embedded-agent/config.json` section names, and CLI values
+> such as `--build-backend` all use the same phase-prefixed names (`c` build/flash, `d` debug and observe,
+> `w` orchestration). There is exactly one naming scheme, with no aliases or mapping tables.
 
 **Unified Log Directories:**
 
@@ -235,15 +260,15 @@ workspace/
 | Skill | Dependencies |
 |---|---|
 | c1-keil | Keil MDK (UV4.exe) |
-| c2-gcc | CMake · Ninja/Make · ARM GNU Toolchain |
-| c4-jlink | SEGGER J-Link Software · arm-none-eabi-gdb |
-| c5-openocd | OpenOCD · Debugger drivers (ST-Link / CMSIS-DAP / DAPLink / FTDI) |
-| c6-probe-rs | probe-rs CLI · arm-none-eabi-gdb |
-| x1-serial | pyserial · USB-to-serial driver |
-| x2-can | python-can · cantools · pyserial · USB-CAN driver |
-| x3-net | Wireshark (tshark) · Npcap |
-| x4-ssh | OpenSSH client (`ssh` / `scp` / `ssh-keygen`) |
-| x5-terminal | pyserial for serial backend · OpenSSH client for SSH backend |
+| c1-gcc | CMake · Ninja/Make · ARM GNU Toolchain |
+| c2-jlink | SEGGER J-Link Software · arm-none-eabi-gdb |
+| c2-openocd | OpenOCD · Debugger drivers (ST-Link / CMSIS-DAP / DAPLink / FTDI) |
+| c2-probe-rs | probe-rs CLI · arm-none-eabi-gdb |
+| d1-serial | pyserial · USB-to-serial driver |
+| d1-can | python-can · cantools · pyserial · USB-CAN driver |
+| d1-net | Wireshark (tshark) · Npcap |
+| d2-ssh | OpenSSH client (`ssh` / `scp` / `ssh-keygen`) |
+| d2-terminal | pyserial for serial backend · OpenSSH client for SSH backend |
 
 > Except for CAN, serial, and terminal's serial backend, all Skills are implemented using Python standard library — no additional Python dependencies needed.
 
@@ -259,29 +284,16 @@ workspace/
 | Skill | Status |
 |---|:---:|
 | c1-keil | ✅ Tested |
-| c2-gcc | ✅ Tested |
-| platformio | 🔧 To be supported |
-| c4-jlink | ✅ Tested |
-| c5-openocd | ✅ Tested |
-| c6-probe-rs | ✅ Tested |
-| pyocd | 🔧 To be supported |
-| x1-serial | ✅ Tested |
-| x3-net | ✅ Tested |
-| x2-can | 🔧 Pending test |
-| x4-ssh | ✅ Tested |
-| x5-terminal | 🔧 Pending hardware test |
+| c1-gcc | ✅ Tested |
+| c1-eide | 🔧 Pending test |
+| c2-jlink | ✅ Tested |
+| c2-openocd | ✅ Tested |
+| c2-probe-rs | ✅ Tested |
+| d1-serial | ✅ Tested |
+| d1-can | 🔧 Pending test |
+| d1-net | ✅ Tested |
+| d2-ssh | ✅ Tested |
+| d2-terminal | 🔧 Pending hardware test |
 | w1-workflow | ✅ Tested |
-
----
-
-## Star History
-
-<a href="https://star-history.dera.page/#1chuxian1/embedded-agent&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=1chuxian1/embedded-agent&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=1chuxian1/embedded-agent&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=1chuxian1/embedded-agent&type=date&legend=top-left" />
- </picture>
-</a>
-
-Welcome to submit Issues and PRs. Thanks to the [Linux.do](https://linux.do/) community for their support.
+| platformio | 🔧 To be supported |
+| pyocd | 🔧 To be supported |

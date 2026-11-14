@@ -15,15 +15,9 @@
 
 适用于以下 skill：
 
-- `can`
-- `serial`
-- `net`
-- `gcc`
-- `keil`
-- `jlink`
-- `openocd`
-- `probe-rs`
-- `workflow`
+- C 构建烧录：`c1-keil`、`c1-gcc`、`c1-eide`、`c2-jlink`、`c2-openocd`、`c2-probe-rs`
+- D 调试与观测：`d1-serial`、`d1-can`、`d1-net`
+- W 编排：`w1-workflow`
 
 ## 文件职责
 
