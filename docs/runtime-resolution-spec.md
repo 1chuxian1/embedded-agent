@@ -2,11 +2,11 @@
 
 ## 目的
 
-本文档定义 embeddedskills 各个 skill 后续统一采用的运行环境读取规范，用于替代当前各 skill 分散且不一致的参数解析逻辑。
+本文档定义 embedded-agent 各个 skill 后续统一采用的运行环境读取规范，用于替代当前各 skill 分散且不一致的参数解析逻辑。
 
 目标：
 
-- 统一 `CLI / skill/config.json / .embeddedskills/config.json / .embeddedskills/state.json / 系统 PATH` 的职责和优先级
+- 统一 `CLI / skill/config.json / .embedded-agent/config.json / .embedded-agent/state.json / 系统 PATH` 的职责和优先级
 - 明确哪些参数允许从哪些层读取
 - 要求脚本主动探测系统 `PATH`，而不是仅依赖命令执行失败后的被动报错
 - 统一参数来源回显、自动写回和缺失参数处理
@@ -47,7 +47,7 @@
 - 芯片型号、Target、board/interface/target
 - 构建 preset、日志目录、产物路径
 
-### 3. `<workspace>/.embeddedskills/config.json`
+### 3. `<workspace>/.embedded-agent/config.json`
 
 工程级共享配置。用于保存项目成员可共享的默认参数。
 
@@ -63,7 +63,7 @@
 - 机器相关的绝对工具路径
 - 依赖当前 Windows 用户目录的路径
 
-### 4. `<workspace>/.embeddedskills/state.json`
+### 4. `<workspace>/.embedded-agent/state.json`
 
 运行状态，不是配置真值源，只作为最近一次成功执行的回退来源。
 
@@ -117,7 +117,7 @@
 
 规则：
 
-- 不从 `.embeddedskills/config.json` 读取工具绝对路径
+- 不从 `.embedded-agent/config.json` 读取工具绝对路径
 - 不从 `state.json` 回退工具路径
 - 若 `PATH` 命中多个候选，优先使用 `shutil.which()` 返回的首个结果
 
@@ -141,8 +141,8 @@
 统一优先级：
 
 1. CLI 显式参数
-2. `.embeddedskills/config.json`
-3. `.embeddedskills/state.json`
+2. `.embedded-agent/config.json`
+3. `.embedded-agent/state.json`
 4. 自动发现
 5. 内建默认值
 6. 询问用户或报错
@@ -165,8 +165,8 @@
 统一优先级：
 
 1. CLI 显式参数
-2. `.embeddedskills/config.json`
-3. `.embeddedskills/state.json`
+2. `.embedded-agent/config.json`
+3. `.embedded-agent/state.json`
 4. 工作区搜索
 5. 报错
 
@@ -188,9 +188,9 @@
 统一优先级：
 
 1. CLI 显式参数
-2. `.embeddedskills/config.json`
+2. `.embedded-agent/config.json`
 3. `skill/config.json`
-4. `.embeddedskills/state.json`
+4. `.embedded-agent/state.json`
 5. 内建默认值
 
 规则：
@@ -206,7 +206,7 @@
 
 1. CLI 显式参数
 2. `--config` 指向的兼容配置文件
-3. `.embeddedskills/config.json`
+3. `.embedded-agent/config.json`
 4. 自动发现
 5. 报错
 
@@ -248,7 +248,7 @@
 
 ## 自动写回规范
 
-### 写回 `.embeddedskills/config.json`
+### 写回 `.embedded-agent/config.json`
 
 仅允许写回“工程级已确认参数”：
 
@@ -256,7 +256,7 @@
 - 用户执行成功后确认有效的 `device/chip/interface/target/preset/project`
 - `workflow.preferred_*`
 
-### 写回 `.embeddedskills/state.json`
+### 写回 `.embedded-agent/state.json`
 
 写回最近一次成功运行记录：
 
@@ -330,4 +330,4 @@
 
 面向用户时，推荐统一表述为：
 
-> 参数优先级按参数类型解析。工程参数优先读取 CLI 和 `.embeddedskills/config.json`，工具路径优先读取 CLI、`skill/config.json` 和系统 `PATH`，运行历史只作为 `state.json` 回退来源。
+> 参数优先级按参数类型解析。工程参数优先读取 CLI 和 `.embedded-agent/config.json`，工具路径优先读取 CLI、`skill/config.json` 和系统 `PATH`，运行历史只作为 `state.json` 回退来源。

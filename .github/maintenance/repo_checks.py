@@ -188,7 +188,7 @@ def run_checks(root: Path) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate the embeddedskills repository")
+    parser = argparse.ArgumentParser(description="Validate the embedded-agent repository")
     parser.add_argument("--root", type=Path, default=repository_root())
     args = parser.parse_args()
 

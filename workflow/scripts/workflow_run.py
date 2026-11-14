@@ -158,7 +158,7 @@ def build_eide_project(workspace: Path, full_config: dict, discovery: dict) -> d
 
     config_name = eide_config.get("config")
     if not config_name:
-        return {"status": "error", "action": "build", "error": {"code": "missing_config", "message": "需要在 .embeddedskills/config.json 的 eide 段配置 config（构建配置名称）"}}
+        return {"status": "error", "action": "build", "error": {"code": "missing_config", "message": "需要在 .embedded-agent/config.json 的 eide 段配置 config（构建配置名称）"}}
 
     cmd = [
         PYTHON_EXE,
@@ -220,7 +220,7 @@ def build_project(workspace: Path, full_config: dict, discovery: dict, backend: 
             return {"status": "error", "action": "build", "error": error}
     preset = gcc_config.get("preset")
     if not preset:
-        return {"status": "error", "action": "build", "error": {"code": "missing_preset", "message": "需要在 .embeddedskills/config.json 的 gcc 段配置 preset"}}
+        return {"status": "error", "action": "build", "error": {"code": "missing_preset", "message": "需要在 .embedded-agent/config.json 的 gcc 段配置 preset"}}
     cmd = [
         PYTHON_EXE,
         str(ROOT_DIR / "gcc" / "scripts" / "gcc_build.py"),
@@ -279,7 +279,7 @@ def flash_project(workspace: Path, full_config: dict, state: dict, explicit: str
     if selected == "jlink":
         jlink_cfg = full_config.get("jlink", {})
         if not jlink_cfg.get("device"):
-            return {"status": "error", "action": "flash", "error": {"code": "missing_device", "message": "使用 jlink flash 时需要在 .embeddedskills/config.json 的 jlink 段提供 device"}}
+            return {"status": "error", "action": "flash", "error": {"code": "missing_device", "message": "使用 jlink flash 时需要在 .embedded-agent/config.json 的 jlink 段提供 device"}}
         cmd = [
             PYTHON_EXE,
             str(ROOT_DIR / "jlink" / "scripts" / "jlink_exec.py"),
@@ -298,7 +298,7 @@ def flash_project(workspace: Path, full_config: dict, state: dict, explicit: str
 
     probe_rs_cfg = full_config.get("probe-rs", {})
     if not probe_rs_cfg.get("chip"):
-        return {"status": "error", "action": "flash", "error": {"code": "missing_chip", "message": "使用 probe-rs flash 时需要在 .embeddedskills/config.json 的 probe-rs 段提供 chip"}}
+        return {"status": "error", "action": "flash", "error": {"code": "missing_chip", "message": "使用 probe-rs flash 时需要在 .embedded-agent/config.json 的 probe-rs 段提供 chip"}}
     cmd = [
         PYTHON_EXE,
         str(ROOT_DIR / "probe-rs" / "scripts" / "probe_rs_exec.py"),
@@ -364,7 +364,7 @@ def debug_project(workspace: Path, full_config: dict, state: dict, explicit: str
     if selected == "jlink":
         jlink_cfg = full_config.get("jlink", {})
         if not jlink_cfg.get("device"):
-            return {"status": "error", "action": "build-debug", "error": {"code": "missing_device", "message": "使用 jlink gdb 时需要在 .embeddedskills/config.json 的 jlink 段提供 device"}}
+            return {"status": "error", "action": "build-debug", "error": {"code": "missing_device", "message": "使用 jlink gdb 时需要在 .embedded-agent/config.json 的 jlink 段提供 device"}}
         cmd = [
             PYTHON_EXE,
             str(ROOT_DIR / "jlink" / "scripts" / "jlink_gdb.py"),
@@ -385,7 +385,7 @@ def debug_project(workspace: Path, full_config: dict, state: dict, explicit: str
 
     probe_rs_cfg = full_config.get("probe-rs", {})
     if not probe_rs_cfg.get("chip"):
-        return {"status": "error", "action": "build-debug", "error": {"code": "missing_chip", "message": "使用 probe-rs gdb 时需要在 .embeddedskills/config.json 的 probe-rs 段提供 chip"}}
+        return {"status": "error", "action": "build-debug", "error": {"code": "missing_chip", "message": "使用 probe-rs gdb 时需要在 .embedded-agent/config.json 的 probe-rs 段提供 chip"}}
     cmd = [
         PYTHON_EXE,
         str(ROOT_DIR / "probe-rs" / "scripts" / "probe_rs_gdb.py"),
@@ -440,7 +440,7 @@ def observe_project(workspace: Path, full_config: dict, explicit: str | None) ->
     if selected == "jlink":
         jlink_cfg = full_config.get("jlink", {})
         if not jlink_cfg.get("device"):
-            return {"status": "error", "action": "observe", "error": {"code": "missing_device", "message": "使用 jlink 观测时需要在 .embeddedskills/config.json 的 jlink 段提供 device"}}
+            return {"status": "error", "action": "observe", "error": {"code": "missing_device", "message": "使用 jlink 观测时需要在 .embedded-agent/config.json 的 jlink 段提供 device"}}
         cmd = [
             PYTHON_EXE,
             str(ROOT_DIR / "jlink" / "scripts" / "jlink_rtt.py"),
@@ -454,7 +454,7 @@ def observe_project(workspace: Path, full_config: dict, explicit: str | None) ->
 
     probe_rs_cfg = full_config.get("probe-rs", {})
     if not probe_rs_cfg.get("chip"):
-        return {"status": "error", "action": "observe", "error": {"code": "missing_chip", "message": "使用 probe-rs 观测时需要在 .embeddedskills/config.json 的 probe-rs 段提供 chip"}}
+        return {"status": "error", "action": "observe", "error": {"code": "missing_chip", "message": "使用 probe-rs 观测时需要在 .embedded-agent/config.json 的 probe-rs 段提供 chip"}}
     cmd = [
         PYTHON_EXE,
         str(ROOT_DIR / "probe-rs" / "scripts" / "probe_rs_rtt.py"),
@@ -483,7 +483,7 @@ def diagnose(workspace: Path, full_config: dict, discovery: dict, state: dict) -
     if not get_state_entry(state, "last_build"):
         hints.append("尚未生成 last_build，后续 flash/debug 无法自动串联")
     if workflow_config.get("preferred_build") == "auto" and sum(1 for k in ("keil", "gcc", "eide") if discovery[k]) > 1:
-        hints.append("同时存在多个构建后端（Keil/GCC/EIDE），建议在 .embeddedskills/config.json 的 workflow 段固定 preferred_build")
+        hints.append("同时存在多个构建后端（Keil/GCC/EIDE），建议在 .embedded-agent/config.json 的 workflow 段固定 preferred_build")
     return {
         "status": "ok",
         "action": "diagnose",
@@ -591,7 +591,7 @@ def main() -> None:
     else:
         result = diagnose(workspace, full_config, discovery, state)
 
-    # 将确认过的 preferred 值写回 .embeddedskills/config.json
+    # 将确认过的 preferred 值写回 .embedded-agent/config.json
     if used_backends:
         save_project_config(str(workspace), used_backends)
 

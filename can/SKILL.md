@@ -31,9 +31,9 @@ argument-hint: "[scan|monitor|send|log|decode|stats] ..."
 | `slcan_serial_port` | slcan 场景的串口 | `""` |
 | `slcan_serial_baudrate` | slcan 场景的串口速率 | `115200` |
 
-### 工程级配置 (`.embeddedskills/config.json`)
+### 工程级配置 (`.embedded-agent/config.json`)
 
-工作区下的 `.embeddedskills/config.json` 存放工程级 CAN 配置：
+工作区下的 `.embedded-agent/config.json` 存放工程级 CAN 配置：
 
 ```json
 {
@@ -42,7 +42,7 @@ argument-hint: "[scan|monitor|send|log|decode|stats] ..."
     "channel": "",
     "bitrate": 500000,
     "data_bitrate": 2000000,
-    "log_dir": ".embeddedskills/logs/can"
+    "log_dir": ".embedded-agent/logs/can"
   }
 }
 ```
@@ -53,13 +53,13 @@ argument-hint: "[scan|monitor|send|log|decode|stats] ..."
 | `channel` | 通道名，如 `PCAN_USBBUS1` | `""` |
 | `bitrate` | 仲裁域比特率 | `500000` |
 | `data_bitrate` | CAN-FD 数据域比特率 | `2000000` |
-| `log_dir` | 日志输出目录 | `.embeddedskills/logs/can` |
+| `log_dir` | 日志输出目录 | `.embedded-agent/logs/can` |
 
 ### 参数解析优先级
 
 1. **CLI 参数** (`--interface`, `--channel`, `--bitrate` 等) - 最高优先级
-2. **工程级配置** (`.embeddedskills/config.json` 中的 `can` 部分)
-3. **状态文件** (`.embeddedskills/state.json` 中的历史记录)
+2. **工程级配置** (`.embedded-agent/config.json` 中的 `can` 部分)
+3. **状态文件** (`.embedded-agent/state.json` 中的历史记录)
 4. **默认值** - 最低优先级
 
 ### 自动扫描行为
@@ -152,7 +152,7 @@ python scripts/can_stats.py [--interface <接口>] [--channel <通道>] [--bitra
 - 不自动猜测 interface、channel、bitrate，多接口时不自动选择
 - 参数解析优先级：CLI > 工程级配置 > 状态文件 > 默认值；自动扫描结果仅在未提供 CLI 参数时生效
 - 未指定 `interface`/`channel` 时自动扫描，唯一候选自动写入配置，多候选需用户选择
-- 成功执行后，确认的参数自动写回 `.embeddedskills/config.json`
+- 成功执行后，确认的参数自动写回 `.embedded-agent/config.json`
 - 未明确说明用途时不主动发送任何报文
 - `--json` 输出的持续流使用 JSON Lines，摘要写 stderr 不污染数据流
 - DBC 解码失败不应导致监控中断

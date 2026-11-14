@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 
-STATE_DIR_NAME = ".embeddedskills"
+STATE_DIR_NAME = ".embedded-agent"
 STATE_FILE_NAME = "state.json"
 SKILL_NAME = "terminal"
 

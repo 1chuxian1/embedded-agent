@@ -40,9 +40,9 @@ skill 目录下的 `config.json` 包含环境级配置（工具路径、端口�
 - `gdb_exe`：arm-none-eabi-gdb 路径，GDB 调试子命令（run/backtrace/locals）需要
 - `operation_mode`：`1` 直接执行 / `2` 输出风险摘要但不阻塞 / `3` 执行前确认
 
-### 工程级配置（.embeddedskills/config.json）
+### 工程级配置（.embedded-agent/config.json）
 
-board/interface/target 等工程参数统一在工作区的 `.embeddedskills/config.json` 中管理：
+board/interface/target 等工程参数统一在工作区的 `.embedded-agent/config.json` 中管理：
 
 ```json
 {
@@ -66,7 +66,7 @@ board/interface/target 等工程参数统一在工作区的 `.embeddedskills/con
 - `transport`：传输协议（swd/jtag）
 - `tpiu_name` / `traceclk` / `pin_freq`：ITM/SWO 观测所需的 TPIU 参数
 
-参数解析优先级：**CLI 显式参数 > `.embeddedskills/config.json`（工程级）> `skill/config.json`（环境级）> `.embeddedskills/state.json` > 默认值/报错**
+参数解析优先级：**CLI 显式参数 > `.embedded-agent/config.json`（工程级）> `skill/config.json`（环境级）> `.embedded-agent/state.json` > 默认值/报错**
 
 成功执行后，确认过的参数会自动写回工程配置。
 
@@ -116,15 +116,15 @@ board/interface/target 等工程参数统一在工作区的 `.embeddedskills/con
 ## 执行流程
 
 1. 读取 `skill/config.json`，确认 `exe` 路径有效
-2. 读取 `.embeddedskills/config.json` 获取工程级配置（board/interface/target 等）
-3. 读取 `.embeddedskills/state.json` 获取历史状态
-4. 参数解析优先级：**CLI 显式参数 > `.embeddedskills/config.json`（工程级）> `skill/config.json`（环境级）> `.embeddedskills/state.json` > 默认值/报错**
+2. 读取 `.embedded-agent/config.json` 获取工程级配置（board/interface/target 等）
+3. 读取 `.embedded-agent/state.json` 获取历史状态
+4. 参数解析优先级：**CLI 显式参数 > `.embedded-agent/config.json`（工程级）> `skill/config.json`（环境级）> `.embedded-agent/state.json` > 默认值/报错**
 5. 已知 `board` 时优先使用 `-f board/*.cfg`，否则组合 `-f interface/*.cfg -f target/*.cfg`
 6. `board`、`interface`、`target` 同时缺失时，不自动拼接组合，直接要求用户补充
 7. 按 `operation_mode` 决定是否需要确认后执行
 8. 根据子命令调用对应脚本
 9. 统一解析输出中的 `Info`、`Error` 和就绪日志，返回结构化结果
-10. 成功执行后，将确认过的参数写回 `.embeddedskills/config.json`
+10. 成功执行后，将确认过的参数写回 `.embedded-agent/config.json`
 
 ## 脚本调用
 
@@ -326,7 +326,7 @@ GDB 调用栈示例：
 
 - 不自动猜测 `board`、`interface`、`target` 的组合，缺失时必须询问用户
 - 已知 `board` 时优先使用 board 配置，不再需要 interface+target
-- 参数解析优先级为：**CLI 显式参数 > `.embeddedskills/config.json`（工程级）> `skill/config.json`（环境级）> `.embeddedskills/state.json` > 默认值/报错**
+- 参数解析优先级为：**CLI 显式参数 > `.embedded-agent/config.json`（工程级）> `skill/config.json`（环境级）> `.embedded-agent/state.json` > 默认值/报错**
 - `.bin` 文件必须显式提供烧录地址，缺失时报错
 - STM32F4 等已映射 target 在 `erase --mode auto` 下会先 `reset halt`，再优先使用 mass erase
 - `erase --mode mass` 在未命中映射时直接返回 `mass_erase_unsupported`，避免误以为已做整片擦除

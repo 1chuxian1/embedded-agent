@@ -174,7 +174,7 @@ def main():
         error = {
             "status": "error",
             "action": "stats",
-            "error": {"code": "no_interface", "message": "未配置抓包接口，请用 --interface 指定或在 .embeddedskills/config.json 中配置"},
+            "error": {"code": "no_interface", "message": "未配置抓包接口，请用 --interface 指定或在 .embedded-agent/config.json 中配置"},
         }
         print(json.dumps(error, ensure_ascii=False, indent=2))
         sys.exit(1)

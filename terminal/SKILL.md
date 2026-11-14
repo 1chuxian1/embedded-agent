@@ -19,14 +19,14 @@ description: 双向交互终端会话工具，用于串口终端、SSH 交互 Sh
 
 terminal skill 的环境级配置目前为空对象 `{}`。交互终端的关键参数通常和具体会话绑定，优先通过 `start` 命令显式传入，避免误连设备或误用凭据。
 
-### 会话状态 (`.embeddedskills/state.json`)
+### 会话状态 (`.embedded-agent/state.json`)
 
-后台会话运行时状态保存到工作区的 `.embeddedskills/state.json`，使用 `terminal_sessions` 字段记录会话名、后端、PID、TCP 控制端口和日志路径。
+后台会话运行时状态保存到工作区的 `.embedded-agent/state.json`，使用 `terminal_sessions` 字段记录会话名、后端、PID、TCP 控制端口和日志路径。
 
 ### 参数优先级
 
 1. **CLI 参数** (`--port`, `--baudrate`, `--host`, `--name` 等) - 最高优先级
-2. **会话状态** (`.embeddedskills/state.json` 中已启动的 `terminal_sessions`)
+2. **会话状态** (`.embedded-agent/state.json` 中已启动的 `terminal_sessions`)
 3. **默认值** - 最低优先级
 
 ## 子命令
@@ -83,7 +83,7 @@ python scripts/terminal_session.py stop board
 会话元数据保存到工作区：
 
 ```text
-.embeddedskills/state.json
+.embedded-agent/state.json
 ```
 
 使用 `terminal_sessions` 字段记录：
@@ -104,7 +104,7 @@ python scripts/terminal_session.py stop board
 后台进程日志保存到：
 
 ```text
-.embeddedskills/logs/terminal/
+.embedded-agent/logs/terminal/
 ```
 
 ## 输出格式

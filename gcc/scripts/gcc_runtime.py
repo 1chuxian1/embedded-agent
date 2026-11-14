@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 
-STATE_DIR_NAME = ".embeddedskills"
+STATE_DIR_NAME = ".embedded-agent"
 STATE_FILE_NAME = "state.json"
 PROJECT_CONFIG_FILE_NAME = "config.json"
 
@@ -60,7 +60,7 @@ def save_local_config(data: dict, script_file: str | None = None) -> Path | None
 
 
 def load_project_config(workspace: str | None = None) -> dict:
-    """从 workspace/.embeddedskills/config.json 读取本 skill 的工程级配置
+    """从 workspace/.embedded-agent/config.json 读取本 skill 的工程级配置
     
     参数: workspace - 工作区路径，None 时使用 cwd
     返回: 该 skill 对应的配置字典（如 config["keil"] 或 config["gcc"]）
@@ -72,10 +72,10 @@ def load_project_config(workspace: str | None = None) -> dict:
 
 
 def save_project_config(workspace: str | None = None, values: dict | None = None) -> Path | None:
-    """写回工程级配置到 workspace/.embeddedskills/config.json
+    """写回工程级配置到 workspace/.embedded-agent/config.json
     
     - 只更新本 skill 的配置部分，不覆盖其他 skill 的配置
-    - 目录不存在时自动创建 .embeddedskills/
+    - 目录不存在时自动创建 .embedded-agent/
     """
     if values is None:
         values = {}

@@ -41,9 +41,9 @@ skill 目录下的 `config.json` 包含环境级配置（工具路径、端口�
 - `swo_command`：可选，完整 SWO viewer 命令数组，供 `jlink_swo.py` 包装
 - `operation_mode`：`1` 直接执行 / `2` 输出风险摘要但不阻塞 / `3` 执行前确认
 
-### 工程级配置（.embeddedskills/config.json）
+### 工程级配置（.embedded-agent/config.json）
 
-设备参数（device/interface/speed）统一在工作区的 `.embeddedskills/config.json` 中管理：
+设备参数（device/interface/speed）统一在工作区的 `.embedded-agent/config.json` 中管理：
 
 ```json
 {
@@ -59,7 +59,7 @@ skill 目录下的 `config.json` 包含环境级配置（工具路径、端口�
 - `interface`：调试接口，SWD 或 JTAG，默认 SWD
 - `speed`：调试速率 kHz，默认 4000
 
-参数解析优先级：**CLI 显式参数 > `.embeddedskills/config.json`（工程级）> `skill/config.json`（环境级）> `.embeddedskills/state.json` > 默认值/报错**
+参数解析优先级：**CLI 显式参数 > `.embedded-agent/config.json`（工程级）> `skill/config.json`（环境级）> `.embedded-agent/state.json` > 默认值/报错**
 
 成功执行后，确认过的 device/interface/speed 会自动写回工程配置。
 
@@ -98,15 +98,15 @@ skill 目录下的 `config.json` 包含环境级配置（工具路径、端口�
 ## 执行流程
 
 1. 读取 `skill/config.json`，确认 `exe` 路径有效
-2. 读取 `.embeddedskills/config.json` 获取工程级配置（device/interface/speed）
-3. 读取 `.embeddedskills/state.json` 获取历史状态
-4. 参数解析优先级：**CLI 显式参数 > `.embeddedskills/config.json`（工程级）> `skill/config.json`（环境级）> `.embeddedskills/state.json` > 默认值/报错**
+2. 读取 `.embedded-agent/config.json` 获取工程级配置（device/interface/speed）
+3. 读取 `.embedded-agent/state.json` 获取历史状态
+4. 参数解析优先级：**CLI 显式参数 > `.embedded-agent/config.json`（工程级）> `skill/config.json`（环境级）> `.embedded-agent/state.json` > 默认值/报错**
 5. 若当前动作需要 `device` 且仍为空，直接要求用户补充，绝不猜测
 6. 多探针场景未指定 `serial_no` 时，列出探针让用户选择，不自动选择
 7. 按 `operation_mode` 决定是否需要确认后执行
 8. 使用模板生成临时 `.jlink` 命令文件，调用 JLink.exe 时带 `-NoGui 1 -ExitOnError 1 -AutoConnect 1`
 9. 解析输出和返回码，返回结构化结果
-10. 成功执行后，将确认过的 device/interface/speed 写回 `.embeddedskills/config.json`
+10. 成功执行后，将确认过的 device/interface/speed 写回 `.embedded-agent/config.json`
 
 ## 脚本调用
 
@@ -249,7 +249,7 @@ run-to 示例（断点命中）：
 
 - 不自动猜测 `device` 芯片型号，缺失时必须询问用户
 - 多探针场景不自动选择探针，必须让用户指定序列号
-- 参数解析优先级为：**CLI 显式参数 > `.embeddedskills/config.json`（工程级）> `skill/config.json`（环境级）> `.embeddedskills/state.json` > 默认值/报错**
+- 参数解析优先级为：**CLI 显式参数 > `.embedded-agent/config.json`（工程级）> `skill/config.json`（环境级）> `.embedded-agent/state.json` > 默认值/报错**
 - `.bin` 文件必须显式提供烧录地址，缺失时报错
 - 连接失败时给出排查建议（检查连线、供电、接口类型、速度），不自动尝试更激进参数
 - 烧录、写内存、复位在参数完整且用户意图明确时直接执行

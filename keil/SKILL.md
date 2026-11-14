@@ -29,31 +29,31 @@ skill 目录下的 `config.json` 包含环境级配置，首次使用前确认 `
 - `uv4_exe`：UV4.exe 完整路径（必填）
 - `operation_mode`：`1` 直接执行 / `2` 输出风险摘要但不阻塞 / `3` 执行前确认
 
-### 工程级配置（workspace/.embeddedskills/config.json）
+### 工程级配置（workspace/.embedded-agent/config.json）
 
-工程级共享配置统一保存在工作区的 `.embeddedskills/config.json` 中：
+工程级共享配置统一保存在工作区的 `.embedded-agent/config.json` 中：
 
 ```json
 {
   "keil": {
     "project": "",
     "target": "",
-    "log_dir": ".embeddedskills/build"
+    "log_dir": ".embedded-agent/build"
   }
 }
 ```
 
 - `project`：默认工程路径（相对 workspace），构建成功后会自动更新
 - `target`：默认 Target 名称，构建成功后会自动更新
-- `log_dir`：构建日志输出目录，默认 `.embeddedskills/build`
+- `log_dir`：构建日志输出目录，默认 `.embedded-agent/build`
 
 ### 参数解析优先级
 
 参数解析顺序（从高到低）：
 1. CLI 显式参数
 2. 环境级配置（skill/config.json）
-3. 工程级配置（.embeddedskills/config.json）
-4. `.embeddedskills/state.json`（上次构建记录）
+3. 工程级配置（.embedded-agent/config.json）
+4. `.embedded-agent/state.json`（上次构建记录）
 5. 搜索/询问
 
 ## 子命令

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 
-STATE_DIR_NAME = ".embeddedskills"
+STATE_DIR_NAME = ".embedded-agent"
 STATE_FILE_NAME = "state.json"
 PROJECT_CONFIG_FILE_NAME = "config.json"
 SKILL_NAME = "workflow"
@@ -59,7 +59,7 @@ def save_local_config(data: dict, script_file: str | None = None) -> Path | None
 
 
 def load_project_config(workspace: str | None = None) -> dict:
-    """从 workspace/.embeddedskills/config.json 读取 workflow 的工程级配置
+    """从 workspace/.embedded-agent/config.json 读取 workflow 的工程级配置
 
     参数: workspace - 工作区路径，None 时使用 cwd
     返回: config["workflow"] 部分
@@ -71,10 +71,10 @@ def load_project_config(workspace: str | None = None) -> dict:
 
 
 def save_project_config(workspace: str | None = None, values: dict | None = None) -> Path | None:
-    """写回 workflow 工程级配置到 .embeddedskills/config.json
+    """写回 workflow 工程级配置到 .embedded-agent/config.json
 
     - 只更新 workflow 部分，不覆盖其他 skill 的配置
-    - 目录不存在时自动创建 .embeddedskills/
+    - 目录不存在时自动创建 .embedded-agent/
     """
     if values is None:
         values = {}
@@ -87,7 +87,7 @@ def save_project_config(workspace: str | None = None, values: dict | None = None
 
 
 def load_full_project_config(workspace: str | None = None) -> dict:
-    """读取完整的 .embeddedskills/config.json（workflow 需要读取其他 skill 的配置）"""
+    """读取完整的 .embedded-agent/config.json（workflow 需要读取其他 skill 的配置）"""
     ws = workspace_root(workspace)
     config_file = ws / STATE_DIR_NAME / PROJECT_CONFIG_FILE_NAME
     return load_json_file(config_file)

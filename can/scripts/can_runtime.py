@@ -13,7 +13,7 @@ from typing import Any
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 SKILL_NAME = "can"
-STATE_DIR_NAME = ".embeddedskills"
+STATE_DIR_NAME = ".embedded-agent"
 STATE_FILE_NAME = "state.json"
 PROJECT_CONFIG_FILE = "config.json"
 
@@ -70,7 +70,7 @@ def add_can_connection_args(parser, *, include_data_bitrate: bool = False) -> No
 
 
 def load_project_config(workspace: str | None = None) -> dict:
-    """从 workspace/.embeddedskills/config.json 读取本 skill 的工程级配置"""
+    """从 workspace/.embedded-agent/config.json 读取本 skill 的工程级配置"""
     proj_config = load_json_file(workspace_root(workspace) / STATE_DIR_NAME / PROJECT_CONFIG_FILE)
     return proj_config.get(SKILL_NAME, {})
 
@@ -86,7 +86,7 @@ def save_project_config(workspace: str | None = None, values: dict | None = None
 
 
 def load_workspace_state(workspace: str | None = None) -> dict:
-    """从 workspace/.embeddedskills/state.json 读取状态"""
+    """从 workspace/.embedded-agent/state.json 读取状态"""
     return load_json_file(workspace_root(workspace) / STATE_DIR_NAME / STATE_FILE_NAME)
 
 
@@ -418,7 +418,7 @@ def get_can_config(
     log_dir, src = resolve_param(
         "log_dir", None,
         project_config=proj_cfg, project_keys=["log_dir"],
-        default=".embeddedskills/logs/can",
+        default=".embedded-agent/logs/can",
     )
     sources["log_dir"] = src or "default"
 

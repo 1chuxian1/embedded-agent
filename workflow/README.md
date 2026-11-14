@@ -4,7 +4,7 @@
 
 - 发现当前 workspace 中的 Keil / GCC / EIDE 工程
 - 选择构建、烧录、调试、观测后端
-- 串联 `.embeddedskills/state.json`
+- 串联 `.embedded-agent/state.json`
 - 聚合底层脚本输出
 
 当前 `observe` 阶段会返回 `jlink:rtt`、`jlink:swo`、`openocd:semihosting`、`openocd:itm`、`probe-rs:rtt` 这几类候选观测后端。
@@ -25,11 +25,11 @@ python workflow/scripts/workflow_run.py diagnose --json
 
 ## 配置
 
-workflow 不再维护独立的工程配置结构，所有工程参数统一从 `.embeddedskills/config.json` 读取。
+workflow 不再维护独立的工程配置结构，所有工程参数统一从 `.embedded-agent/config.json` 读取。
 
 ### 工程级共享配置
 
-在 `.embeddedskills/config.json` 中，`workflow` 段仅包含首选后端配置：
+在 `.embedded-agent/config.json` 中，`workflow` 段仅包含首选后端配置：
 
 ```json
 {
@@ -51,14 +51,14 @@ workflow 不再维护独立的工程配置结构，所有工程参数统一从 `
 ### 参数解析顺序
 
 1. **CLI 参数**（如 `--build-backend=keil`）优先级最高
-2. **`.embeddedskills/config.json`** 中的 `workflow` 段配置
+2. **`.embedded-agent/config.json`** 中的 `workflow` 段配置
 3. **自动发现**（当 `preferred_*` 为 `"auto"` 时）
 
-成功执行后，实际使用的后端会自动写回 `.embeddedskills/config.json` 的 `workflow` 段，供下次使用。
+成功执行后，实际使用的后端会自动写回 `.embedded-agent/config.json` 的 `workflow` 段，供下次使用。
 
 ### 与其他 Skill 的协同
 
 workflow 与其他 Skill 的协同只通过以下方式：
-- `.embeddedskills/config.json`：读取各 Skill 的工程配置
-- `.embeddedskills/state.json`：读取/写入运行状态
+- `.embedded-agent/config.json`：读取各 Skill 的工程配置
+- `.embedded-agent/state.json`：读取/写入运行状态
 - 子进程调用底层 Skill 脚本

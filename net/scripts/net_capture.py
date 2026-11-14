@@ -104,7 +104,7 @@ def main():
             "action": "capture",
             "error": {
                 "code": "no_interface",
-                "message": "未配置抓包接口，请用 --interface 指定或在 .embeddedskills/config.json 中配置",
+                "message": "未配置抓包接口，请用 --interface 指定或在 .embedded-agent/config.json 中配置",
             },
         }
         print(json.dumps(error, ensure_ascii=False, indent=2))

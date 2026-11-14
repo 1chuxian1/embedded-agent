@@ -10,16 +10,16 @@
 
 1. CLI 显式参数
 2. `skill/config.json`
-3. `<workspace>/.embeddedskills/config.json`
-4. `<workspace>/.embeddedskills/state.json`
+3. `<workspace>/.embedded-agent/config.json`
+4. `<workspace>/.embedded-agent/state.json`
 5. 系统 `PATH`
 6. 默认值
 
 其中：
 
 - 工具路径优先走 `CLI > skill/config.json > PATH > 默认命令名`
-- 工程参数优先走 `CLI > .embeddedskills/config.json > state.json > 默认值/报错`
-- 产物路径优先走 `CLI > .embeddedskills/config.json > state.json > 默认值/报错`
+- 工程参数优先走 `CLI > .embedded-agent/config.json > state.json > 默认值/报错`
+- 产物路径优先走 `CLI > .embedded-agent/config.json > state.json > 默认值/报错`
 
 ### 1.2 统一 runtime 层
 
@@ -77,11 +77,11 @@
 
 共同约束：
 
-- `.embeddedskills/config.json` 存“长期可复用的工程默认值”
-- `.embeddedskills/state.json` 存“最近一次成功执行的运行记录”
+- `.embedded-agent/config.json` 存“长期可复用的工程默认值”
+- `.embedded-agent/state.json` 存“最近一次成功执行的运行记录”
 - 成功后通常会：
-  - 把确认过的工程参数写回 `.embeddedskills/config.json`
-  - 把最近一次执行信息写回 `.embeddedskills/state.json`
+  - 把确认过的工程参数写回 `.embedded-agent/config.json`
+  - 把最近一次执行信息写回 `.embedded-agent/state.json`
 
 ### 1.5 入口脚本职责清晰
 
@@ -154,7 +154,7 @@ from pathlib import Path
 from typing import Any
 
 
-STATE_DIR_NAME = ".embeddedskills"
+STATE_DIR_NAME = ".embedded-agent"
 STATE_FILE_NAME = "state.json"
 PROJECT_CONFIG_FILE_NAME = "config.json"
 SKILL_NAME = "your-skill"
@@ -563,7 +563,7 @@ if __name__ == "__main__":
     "device": "",
     "interface": "",
     "speed": "",
-    "log_dir": ".embeddedskills/logs/your-skill"
+    "log_dir": ".embedded-agent/logs/your-skill"
   }
 }
 ```
@@ -590,19 +590,19 @@ description: 一句话描述能力范围
 
 用于工具路径和本机参数。
 
-### 工程级配置（.embeddedskills/config.json）
+### 工程级配置（.embedded-agent/config.json）
 
 用于工程默认参数。
 
-### 状态文件（.embeddedskills/state.json）
+### 状态文件（.embedded-agent/state.json）
 
 用于保存最近一次成功执行记录。
 
 ## 参数解析优先级
 
 - 工具路径：`CLI > skill/config.json > PATH > 默认值`
-- 工程参数：`CLI > .embeddedskills/config.json > state.json > 默认值/报错`
-- 产物路径：`CLI > .embeddedskills/config.json > state.json > 默认值/报错`
+- 工程参数：`CLI > .embedded-agent/config.json > state.json > 默认值/报错`
+- 产物路径：`CLI > .embedded-agent/config.json > state.json > 默认值/报错`
 
 ## 子命令
 
@@ -633,7 +633,7 @@ python <skill-dir>/scripts/your_skill_exec.py action --json
 
 - 缺少关键参数时不自动猜测
 - 单一候选可自动发现并写回工程配置
-- 成功执行后更新 `.embeddedskills/config.json` 和 `state.json`
+- 成功执行后更新 `.embedded-agent/config.json` 和 `state.json`
 ```
 
 ---

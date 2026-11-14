@@ -1,4 +1,4 @@
-# embeddedskills Quick Start Guide
+# embedded-agent Quick Start Guide
 
 > This guide uses **Keil MDK + DAP Debugger (OpenOCD) + Codex** as an example to demonstrate the complete workflow from installation to closed-loop development.
 
@@ -6,7 +6,7 @@
 
 ## Table of Contents
 
-- [embeddedskills Quick Start Guide](#embeddedskills-quick-start-guide)
+- [embedded-agent Quick Start Guide](#embedded-agent-quick-start-guide)
   - [Table of Contents](#table-of-contents)
   - [1. Installation](#1-installation)
     - [Method 1: npx (Recommended)](#method-1-npx-recommended)
@@ -27,14 +27,17 @@ Using the [skills](https://skills.sh/) CLI tool, installation is completed with 
 
 ```bash
 # Install all skills (auto-detects AI tool and installs)
-npx skills add https://github.com/zhinkgit/embeddedskills -g -y
+npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 ```
 
 ![npx skills full installation](Zassets/WindowsTerminal.exe_20260415_220253.png)
 
+> [!NOTE]
+> The screenshot above is the original installation demo from the upstream repository; its `Source` line still shows `zhinkgit/embeddedskills`. It is kept only to illustrate the workflow — please use this repository's URL shown above when installing.
+
 ```bash
 # Install only specific skill (e.g., only openocd)
-npx skills add https://github.com/zhinkgit/embeddedskills --skill openocd -g -y
+npx skills add https://github.com/1chuxian1/embedded-agent --skill openocd -g -y
 
 # Management
 npx skills ls -g        # List installed
@@ -50,13 +53,13 @@ If `npx skills` is unavailable, clone directly to the appropriate directory:
 
 ```bash
 # Claude Code (global)
-git clone https://github.com/zhinkgit/embeddedskills.git ~/.claude/skills/embeddedskills
+git clone https://github.com/1chuxian1/embedded-agent.git ~/.claude/skills/embedded-agent
 
 # Codex (global)
-git clone https://github.com/zhinkgit/embeddedskills.git ~/.codex/skills
+git clone https://github.com/1chuxian1/embedded-agent.git ~/.codex/skills
 
 # Codex (current project only)
-git clone https://github.com/zhinkgit/embeddedskills.git .codex/skills
+git clone https://github.com/1chuxian1/embedded-agent.git .codex/skills
 ```
 
 ![Codex manual installation](Zassets/局部截取_20260415_221746.png)
@@ -93,8 +96,8 @@ Skills use a three-layer configuration with priority from high to low:
 ```
 CLI args
   └─► skill/config.json              ← Tool paths, local hardware params (UV4.exe, JLink.exe, etc.)
-        └─► .embeddedskills/config.json  ← Project defaults (target chip, interface, log dirs)
-              └─► .embeddedskills/state.json  ← Runtime state (last build/flash/debug record)
+        └─► .embedded-agent/config.json  ← Project defaults (target chip, interface, log dirs)
+              └─► .embedded-agent/state.json  ← Runtime state (last build/flash/debug record)
                     └─► Defaults
 ```
 
@@ -149,7 +152,7 @@ The Skill's `description` field defines trigger keywords. The AI automatically r
 
 <br>
 
-Each invocation result is automatically recorded in the `.embeddedskills/` folder under the project directory for subsequent troubleshooting:
+Each invocation result is automatically recorded in the `.embedded-agent/` folder under the project directory for subsequent troubleshooting:
 
 ![Log file example](Zassets/局部截取_20260415_225229.png)
 ![Log content](Zassets/局部截取_20260415_225317.png)
@@ -203,4 +206,4 @@ When debugging reveals issues, the AI automatically forms a closed loop of **rea
 
 ---
 
-> Questions? Please submit [GitHub Issues](https://github.com/zhinkgit/embeddedskills/issues). PRs welcome.
+> Questions? Please submit [GitHub Issues](https://github.com/1chuxian1/embedded-agent/issues). PRs welcome.

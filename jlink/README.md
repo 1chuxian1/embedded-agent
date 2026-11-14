@@ -48,9 +48,9 @@ Claude Code skill，通过 J-Link 探针进行嵌入式设备的固件烧录、�
 | `swo_command` | 否 | 外部 SWO viewer 的完整命令数组，供 `jlink_swo.py` 包装 |
 | `operation_mode` | 否 | `1` 直接执行 / `2` 输出风险摘要 / `3` 执行前确认 |
 
-### 工程级配置（.embeddedskills/config.json）
+### 工程级配置（.embedded-agent/config.json）
 
-设备参数（device/interface/speed）统一在工作区的 `.embeddedskills/config.json` 中管理：
+设备参数（device/interface/speed）统一在工作区的 `.embedded-agent/config.json` 中管理：
 
 ```json
 {

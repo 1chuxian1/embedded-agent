@@ -36,7 +36,7 @@ Windows 下优先使用 `py -3` 调用脚本；若 `arm-none-eabi-gdb` 已在 `P
 - `dap_port`：预留给交互式 DAP 会话
 - `operation_mode`：`1` 直接执行 / `2` 输出风险摘要但不阻塞 / `3` 执行前确认
 
-### 工程级配置（.embeddedskills/config.json）
+### 工程级配置（.embedded-agent/config.json）
 
 ```json
 {
@@ -56,9 +56,9 @@ Windows 下优先使用 `py -3` 调用脚本；若 `arm-none-eabi-gdb` 已在 `P
 - `speed`：调试速率 kHz
 - `connect_under_reset`：连接时是否保持 reset
 
-参数优先级：**CLI 参数 > 工程配置（.embeddedskills/config.json）> state.json > skill 配置（config.json）> 默认值**
+参数优先级：**CLI 参数 > 工程配置（.embedded-agent/config.json）> state.json > skill 配置（config.json）> 默认值**
 
-各层职责：skill `config.json` 提供工具路径与端口等环境级常量；`.embeddedskills/config.json` 提供芯片、协议等工程级参数；CLI 参数在单次调用中覆盖一切。
+各层职责：skill `config.json` 提供工具路径与端口等环境级常量；`.embedded-agent/config.json` 提供芯片、协议等工程级参数；CLI 参数在单次调用中覆盖一切。
 
 ## 子命令
 

@@ -2,14 +2,14 @@
 
 简体中文 | [English](./README.en.md)
 
-# embeddedskills — 嵌入式 AI 开发调试 Skill 集
+# embedded-agent — 嵌入式 AI 开发调试 Skill 集
 
 **让 AI 编码助手直接操控编译器、调试器和通信总线，实现从代码生成到硬件验证的完整闭环。**
 
 [![MIT License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 [![Status](https://img.shields.io/badge/status-active-success?style=flat-square)]()
-[![Stars](https://img.shields.io/github/stars/zhinkgit/embeddedskills?style=flat-square)](https://github.com/zhinkgit/embeddedskills/stargazers)
-[![CI](https://github.com/zhinkgit/embeddedskills/actions/workflows/ci.yml/badge.svg)](https://github.com/zhinkgit/embeddedskills/actions/workflows/ci.yml)
+[![Stars](https://img.shields.io/github/stars/1chuxian1/embedded-agent?style=flat-square)](https://github.com/1chuxian1/embedded-agent/stargazers)
+[![CI](https://github.com/1chuxian1/embedded-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/1chuxian1/embedded-agent/actions/workflows/ci.yml)
 
 [![Claude Code](https://img.shields.io/badge/Claude_Code-black?style=flat-square&logo=anthropic&logoColor=white)](https://claude.ai/code)
 [![OpenAI Codex CLI](https://img.shields.io/badge/OpenAI_Codex_CLI-412991?style=flat-square&logo=openai&logoColor=white)](https://github.com/openai/codex)
@@ -21,6 +21,10 @@
 
 ---
 
+> [!NOTE]
+> **来源说明**：本项目基于 [zhinkgit/embeddedskills](https://github.com/zhinkgit/embeddedskills)（MIT License）二次开发，原作者 [luhao200](https://github.com/zhinkgit)。在此对原作者的完整设计与实现工作表示感谢。
+> 本项目为独立维护的衍生版本，与上游仓库**无隶属关系，也未获得上游背书**；本仓库的改动与问题由 [1chuxian1](https://github.com/1chuxian1) 负责，请勿向上游仓库反馈本仓库引入的问题。
+
 ## ✨ 三大核心优势
 
 ### 🔁 嵌入式 AI 工作流闭环
@@ -29,7 +33,7 @@
 
 > AI 改完代码 → **你**手动编译 → **你**手动烧录 → **你**把报错复制给 AI → AI 再改 → **你**再编译……
 
-**embeddedskills 把这个循环交给 AI 自己跑：**
+**embedded-agent 把这个循环交给 AI 自己跑：**
 
 ```mermaid
 flowchart TD
@@ -52,7 +56,7 @@ flowchart TD
     style G fill:#f44336,color:#fff
 ```
 
-| 环节 | 传统 AI 辅助 | AI + embeddedskills |
+| 环节 | 传统 AI 辅助 | AI + embedded-agent |
 |------|------------|-------------------|
 | 代码编写 | AI 生成 | AI 生成 |
 | 编译构建 | **人工操作** | ✅ AI 调用 Keil / GCC |
@@ -90,7 +94,7 @@ flowchart TD
 一条命令安装，AI 即可自动识别工程类型并开始工作：
 
 ```bash
-npx skills add https://github.com/zhinkgit/embeddedskills -g -y
+npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 ```
 
 ---
@@ -123,10 +127,10 @@ npx skills add https://github.com/zhinkgit/embeddedskills -g -y
 
 ```bash
 # 一键安装全部 skill
-npx skills add https://github.com/zhinkgit/embeddedskills -g -y
+npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 
 # 只安装需要的 skill
-npx skills add https://github.com/zhinkgit/embeddedskills --skill jlink -g -y
+npx skills add https://github.com/1chuxian1/embedded-agent --skill jlink -g -y
 
 # 管理
 npx skills ls -g        # 查看已安装
@@ -138,10 +142,10 @@ npx skills remove -g    # 移除
 
 ```bash
 # Claude Code（全局）
-git clone https://github.com/zhinkgit/embeddedskills ~/.claude/skills/embeddedskills
+git clone https://github.com/1chuxian1/embedded-agent ~/.claude/skills/embedded-agent
 
 # 仅当前项目
-git clone https://github.com/zhinkgit/embeddedskills .claude/skills/embeddedskills
+git clone https://github.com/1chuxian1/embedded-agent .claude/skills/embedded-agent
 ```
 
 > [!NOTE]
@@ -178,7 +182,7 @@ git clone https://github.com/zhinkgit/embeddedskills .claude/skills/embeddedskil
   "action": "build",
   "summary": "编译成功，0 errors，2 warnings",
   "details": { "warnings": ["unused variable 'x' at main.c:42"] },
-  "artifacts": { "hex": ".embeddedskills/build/output.hex" },
+  "artifacts": { "hex": ".embedded-agent/build/output.hex" },
   "next_actions": ["flash to device"]
 }
 ```
@@ -191,8 +195,8 @@ git clone https://github.com/zhinkgit/embeddedskills .claude/skills/embeddedskil
 
 ```
 CLI 参数  ──►  skill/config.json（工具路径、硬件参数）
-          ──►  .embeddedskills/config.json（目标芯片、接口、日志目录）
-          ──►  .embeddedskills/state.json（最近一次构建/烧录/调试记录）
+          ──►  .embedded-agent/config.json（目标芯片、接口、日志目录）
+          ──►  .embedded-agent/state.json（最近一次构建/烧录/调试记录）
           ──►  默认值
 ```
 
@@ -200,13 +204,17 @@ CLI 参数  ──►  skill/config.json（工具路径、硬件参数）
 
 ```
 workspace/
-└── .embeddedskills/
+└── .embedded-agent/
     ├── build/          ← 编译日志与 hex/bin 产物
     └── logs/
         ├── serial/     ← 串口监控日志
         ├── can/        ← CAN 报文日志
         └── net/        ← 网络抓包文件
 ```
+
+> [!IMPORTANT]
+> 本项目的工程级工作目录为 `.embedded-agent/`，与上游的 `.embeddedskills/` **互不通用**。
+> 如从上游版本迁移已有工程，请重命名该目录后再使用：Windows `ren .embeddedskills .embedded-agent`，Linux/macOS `mv .embeddedskills .embedded-agent`。
 
 ---
 
@@ -259,11 +267,11 @@ workspace/
 
 ## Star History
 
-<a href="https://star-history.dera.page/#zhinkgit/embeddedskills&type=date&legend=top-left">
+<a href="https://star-history.dera.page/#1chuxian1/embedded-agent&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=zhinkgit/embeddedskills&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=zhinkgit/embeddedskills&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=zhinkgit/embeddedskills&type=date&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=1chuxian1/embedded-agent&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=1chuxian1/embedded-agent&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=1chuxian1/embedded-agent&type=date&legend=top-left" />
  </picture>
 </a>
 

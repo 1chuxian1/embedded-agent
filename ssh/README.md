@@ -35,7 +35,7 @@ ssh skill 不维护独立服务器数据库，唯一服务器清单是标准 Ope
 # tags: embedded,linux,dev-board
 # location: lab
 Host 1380-P904
-    HostName 192.168.137.76
+    HostName 192.0.2.10
     User root
     Port 22
     IdentityFile ~/.ssh/id_ed25519
@@ -50,7 +50,7 @@ Host bastion
     IdentityFile ~/.ssh/id_ed25519
 
 Host internal-dev
-    HostName 10.0.1.20
+    HostName 198.51.100.20
     User root
     IdentityFile ~/.ssh/id_ed25519
     ProxyJump bastion

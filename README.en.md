@@ -2,14 +2,14 @@
 
 [简体中文](./README.md) | English
 
-# embeddedskills — Embedded Development & Debugging Skills
+# embedded-agent — Embedded Development & Debugging Skills
 
 **Give AI coding assistants direct control over compilers, debuggers, and communication buses — completing the full loop from code generation to hardware verification.**
 
 [![MIT License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 [![Status](https://img.shields.io/badge/status-active-success?style=flat-square)]()
-[![Stars](https://img.shields.io/github/stars/zhinkgit/embeddedskills?style=flat-square)](https://github.com/zhinkgit/embeddedskills/stargazers)
-[![CI](https://github.com/zhinkgit/embeddedskills/actions/workflows/ci.yml/badge.svg)](https://github.com/zhinkgit/embeddedskills/actions/workflows/ci.yml)
+[![Stars](https://img.shields.io/github/stars/1chuxian1/embedded-agent?style=flat-square)](https://github.com/1chuxian1/embedded-agent/stargazers)
+[![CI](https://github.com/1chuxian1/embedded-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/1chuxian1/embedded-agent/actions/workflows/ci.yml)
 
 [![Claude Code](https://img.shields.io/badge/Claude_Code-black?style=flat-square&logo=anthropic&logoColor=white)](https://claude.ai/code)
 [![OpenAI Codex CLI](https://img.shields.io/badge/OpenAI_Codex_CLI-412991?style=flat-square&logo=openai&logoColor=white)](https://github.com/openai/codex)
@@ -21,6 +21,10 @@
 
 ---
 
+> [!NOTE]
+> **Attribution**: This project is a derivative of [zhinkgit/embeddedskills](https://github.com/zhinkgit/embeddedskills) (MIT License), originally created by [luhao200](https://github.com/zhinkgit). Many thanks to the original author for the complete design and implementation.
+> This is an independently maintained fork. It is **not affiliated with, nor endorsed by**, the upstream project. Changes and issues in this repository are the responsibility of [1chuxian1](https://github.com/1chuxian1) — please do not report fork-specific issues upstream.
+
 ## ✨ Three Core Advantages
 
 ### 🔁 Embedded AI Workflow Closed Loop
@@ -29,7 +33,7 @@ Embedded development has a gap that pure software development doesn't have: writ
 
 > AI modifies code → **You** manually compile → **You** manually flash → **You** copy errors to AI → AI fixes → **You** compile again...
 
-**embeddedskills hands this loop over to AI:**
+**embedded-agent hands this loop over to AI:**
 
 ```mermaid
 flowchart TD
@@ -52,7 +56,7 @@ flowchart TD
     style G fill:#f44336,color:#fff
 ```
 
-| Stage | Traditional AI Assistance | AI + embeddedskills |
+| Stage | Traditional AI Assistance | AI + embedded-agent |
 |------|------------|-------------------|
 | Code Writing | AI generates | AI generates |
 | Compile/Build | **Manual** | ✅ AI invokes Keil / GCC |
@@ -90,7 +94,7 @@ No paid subscriptions required for any additional services. Switch AI tools free
 One-command install, AI automatically detects project type and starts working:
 
 ```bash
-npx skills add https://github.com/zhinkgit/embeddedskills -g -y
+npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 ```
 
 ---
@@ -123,10 +127,10 @@ npx skills add https://github.com/zhinkgit/embeddedskills -g -y
 
 ```bash
 # One-click install all skills
-npx skills add https://github.com/zhinkgit/embeddedskills -g -y
+npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 
 # Install only specific skill (e.g., only openocd)
-npx skills add https://github.com/zhinkgit/embeddedskills --skill openocd -g -y
+npx skills add https://github.com/1chuxian1/embedded-agent --skill openocd -g -y
 
 # Management
 npx skills ls -g        # List installed
@@ -138,13 +142,13 @@ npx skills remove -g    # Remove
 
 ```bash
 # Claude Code (global)
-git clone https://github.com/zhinkgit/embeddedskills.git ~/.claude/skills/embeddedskills
+git clone https://github.com/1chuxian1/embedded-agent.git ~/.claude/skills/embedded-agent
 
 # Codex (global)
-git clone https://github.com/zhinkgit/embeddedskills.git ~/.codex/skills
+git clone https://github.com/1chuxian1/embedded-agent.git ~/.codex/skills
 
 # Codex (current project only)
-git clone https://github.com/zhinkgit/embeddedskills.git .codex/skills
+git clone https://github.com/1chuxian1/embedded-agent.git .codex/skills
 ```
 
 > [!NOTE]
@@ -181,7 +185,7 @@ All scripts return a unified JSON structure that AI parses directly for status, 
   "action": "build",
   "summary": "Build successful, 0 errors, 2 warnings",
   "details": { "warnings": ["unused variable 'x' at main.c:42"] },
-  "artifacts": { "hex": ".embeddedskills/build/output.hex" },
+  "artifacts": { "hex": ".embedded-agent/build/output.hex" },
   "next_actions": ["flash to device"]
 }
 ```
@@ -194,8 +198,8 @@ All scripts return a unified JSON structure that AI parses directly for status, 
 
 ```
 CLI args  ──►  skill/config.json (tool paths, hardware params)
-          ──►  .embeddedskills/config.json (target chip, interface, log dirs)
-          ──►  .embeddedskills/state.json (last build/flash/debug record)
+          ──►  .embedded-agent/config.json (target chip, interface, log dirs)
+          ──►  .embedded-agent/state.json (last build/flash/debug record)
           ──►  Defaults
 ```
 
@@ -203,13 +207,17 @@ CLI args  ──►  skill/config.json (tool paths, hardware params)
 
 ```
 workspace/
-└── .embeddedskills/
+└── .embedded-agent/
     ├── build/          ← Build logs and hex/bin artifacts
     └── logs/
         ├── serial/     ← Serial monitor logs
         ├── can/        ← CAN message logs
         └── net/        ← Network capture files
 ```
+
+> [!IMPORTANT]
+> This project uses `.embedded-agent/` as its workspace-level directory, which is **not interchangeable** with the upstream `.embeddedskills/`.
+> When migrating an existing project from the upstream version, rename the directory first: Windows `ren .embeddedskills .embedded-agent`, Linux/macOS `mv .embeddedskills .embedded-agent`.
 
 ---
 
@@ -262,11 +270,11 @@ workspace/
 
 ## Star History
 
-<a href="https://star-history.dera.page/#zhinkgit/embeddedskills&type=date&legend=top-left">
+<a href="https://star-history.dera.page/#1chuxian1/embedded-agent&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=zhinkgit/embeddedskills&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=zhinkgit/embeddedskills&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=zhinkgit/embeddedskills&type=date&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=1chuxian1/embedded-agent&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=1chuxian1/embedded-agent&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=1chuxian1/embedded-agent&type=date&legend=top-left" />
  </picture>
 </a>
 

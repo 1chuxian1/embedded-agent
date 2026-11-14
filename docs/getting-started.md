@@ -1,4 +1,4 @@
-# embeddedskills 快速上手
+# embedded-agent 快速上手
 
 > 本手册以 **Keil MDK + DAP 调试器（OpenOCD）+ Codex** 为例，演示从安装到闭环开发的完整流程。
 
@@ -6,7 +6,7 @@
 
 ## 目录
 
-- [embeddedskills 快速上手](#embeddedskills-快速上手)
+- [embedded-agent 快速上手](#embedded-agent-快速上手)
   - [目录](#目录)
   - [1. 安装](#1-安装)
     - [方式一：npx（推荐）](#方式一npx推荐)
@@ -27,14 +27,17 @@
 
 ```bash
 # 安装全部 skill（自动检测 AI 工具并安装）
-npx skills add https://github.com/zhinkgit/embeddedskills -g -y
+npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 ```
 
 ![npx skills 全量安装](Zassets/WindowsTerminal.exe_20260415_220253.png)
 
+> [!NOTE]
+> 上图为上游仓库的原始安装演示截图，画面中的 `Source` 仍显示 `zhinkgit/embeddedskills`，仅用于说明操作流程。实际安装请使用上方给出的本仓库地址。
+
 ```bash
 # 只安装某个 skill（如只需要 openocd）
-npx skills add https://github.com/zhinkgit/embeddedskills --skill openocd -g -y
+npx skills add https://github.com/1chuxian1/embedded-agent --skill openocd -g -y
 
 # 管理
 npx skills ls -g        # 查看已安装列表
@@ -50,13 +53,13 @@ npx skills remove -g    # 移除
 
 ```bash
 # Claude Code（全局生效）
-git clone https://github.com/zhinkgit/embeddedskills.git ~/.claude/skills/embeddedskills
+git clone https://github.com/1chuxian1/embedded-agent.git ~/.claude/skills/embedded-agent
 
 # Codex（全局）
-git clone https://github.com/zhinkgit/embeddedskills.git ~/.codex/skills
+git clone https://github.com/1chuxian1/embedded-agent.git ~/.codex/skills
 
 # Codex（仅当前项目）
-git clone https://github.com/zhinkgit/embeddedskills.git .codex/skills
+git clone https://github.com/1chuxian1/embedded-agent.git .codex/skills
 ```
 
 ![Codex 手动安装](Zassets/局部截取_20260415_221746.png)
@@ -93,8 +96,8 @@ Skill 采用三层配置，优先级从高到低：
 ```
 CLI 参数
   └─► skill/config.json              ← 工具路径、本机硬件参数（UV4.exe、JLink.exe 等）
-        └─► .embeddedskills/config.json  ← 工程默认配置（目标芯片、接口、日志目录）
-              └─► .embeddedskills/state.json  ← 运行状态（上次构建/烧录/调试记录）
+        └─► .embedded-agent/config.json  ← 工程默认配置（目标芯片、接口、日志目录）
+              └─► .embedded-agent/state.json  ← 运行状态（上次构建/烧录/调试记录）
                     └─► 默认值
 ```
 
@@ -149,7 +152,7 @@ Skill 的 `description` 字段定义了触发关键词，AI 会自动识别意�
 
 <br>
 
-每次调用结果自动记录到项目目录下的 `.embeddedskills/` 文件夹，方便后续排查问题：
+每次调用结果自动记录到项目目录下的 `.embedded-agent/` 文件夹，方便后续排查问题：
 
 ![日志文件示例](Zassets/局部截取_20260415_225229.png)
 ![日志内容](Zassets/局部截取_20260415_225317.png)
@@ -203,4 +206,4 @@ flowchart TD
 
 ---
 
-> 有问题请提 [GitHub Issues](https://github.com/zhinkgit/embeddedskills/issues)，欢迎贡献 PR。
+> 有问题请提 [GitHub Issues](https://github.com/1chuxian1/embedded-agent/issues)，欢迎贡献 PR。

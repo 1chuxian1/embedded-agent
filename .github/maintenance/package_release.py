@@ -129,10 +129,10 @@ def build_archives(root: Path, output_directory: Path, version: str) -> list[Pat
     skill_directories.sort()
 
     output_directory.mkdir(parents=True, exist_ok=True)
-    archive_name = f"embeddedskills-{version}.zip"
+    archive_name = f"embedded-agent-{version}.zip"
     stale_archives = [
         output_directory / archive_name,
-        *output_directory.glob(f"embeddedskills-*-{version}.zip"),
+        *output_directory.glob(f"embedded-agent-*-{version}.zip"),
     ]
     for archive in stale_archives:
         if archive.exists():
@@ -156,7 +156,7 @@ def build_archives(root: Path, output_directory: Path, version: str) -> list[Pat
             runtime_files.extend(collect_tree_files(directory, root, output_directory))
 
     archives: list[Path] = []
-    bundle = output_directory / f"embeddedskills-{version}.zip"
+    bundle = output_directory / f"embedded-agent-{version}.zip"
     write_zip(bundle, root, runtime_files)
     archives.append(bundle)
 
@@ -164,7 +164,7 @@ def build_archives(root: Path, output_directory: Path, version: str) -> list[Pat
         files = [root / "LICENSE"]
         files.extend(collect_tree_files(skill_directory, root, output_directory))
         archive = (
-            output_directory / f"embeddedskills-{skill_directory.name}-{version}.zip"
+            output_directory / f"embedded-agent-{skill_directory.name}-{version}.zip"
         )
         write_zip(archive, root, files)
         archives.append(archive)

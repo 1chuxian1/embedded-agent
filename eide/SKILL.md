@@ -38,31 +38,31 @@ skill 目录下的 `config.json` 包含环境级配置，首次使用前确认 `
 - `toolchain_prefix`：用于 size 分析的工具链前缀，默认 `arm-none-eabi-`
 - `operation_mode`：`1` 直接执行 / `2` 输出风险摘要但不阻塞 / `3` 执行前确认
 
-### 工程级配置（workspace/.embeddedskills/config.json）
+### 工程级配置（workspace/.embedded-agent/config.json）
 
-工程级共享配置统一保存在工作区的 `.embeddedskills/config.json` 中：
+工程级共享配置统一保存在工作区的 `.embedded-agent/config.json` 中：
 
 ```json
 {
   "eide": {
     "project": "",
     "config": "",
-    "log_dir": ".embeddedskills/build"
+    "log_dir": ".embedded-agent/build"
   }
 }
 ```
 
 - `project`：默认 EIDE 工程根目录（包含 `.eide/eide.yml` 的目录），构建成功后会自动更新
 - `config`：默认构建配置名称（对应 eide.yml 中的 ConfigName），构建成功后会自动更新
-- `log_dir`：构建日志输出目录，默认 `.embeddedskills/build`
+- `log_dir`：构建日志输出目录，默认 `.embedded-agent/build`
 
 ### 参数解析优先级
 
 参数解析顺序（从高到低）：
 1. CLI 显式参数
 2. 环境级配置（skill/config.json）
-3. 工程级配置（.embeddedskills/config.json）
-4. `.embeddedskills/state.json`（上次构建记录）
+3. 工程级配置（.embedded-agent/config.json）
+4. `.embedded-agent/state.json`（上次构建记录）
 5. 搜索/询问
 
 ## 子命令
@@ -147,7 +147,7 @@ python <skill-dir>/scripts/eide_size.py compare \
     "build_dir": "build/W20_Mainboard",
     "elf_file": "build/W20_Mainboard/MDK-ARM_F403A.elf",
     "hex_file": "build/W20_Mainboard/MDK-ARM_F403A.hex",
-    "log_file": ".embeddedskills/build/MDK-ARM_F403A-W20_Mainboard-build.log"
+    "log_file": ".embedded-agent/build/MDK-ARM_F403A-W20_Mainboard-build.log"
   },
   "artifacts": {
     "elf_file": "build/W20_Mainboard/MDK-ARM_F403A.elf",

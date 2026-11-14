@@ -9,7 +9,7 @@ Claude Code skill，用于嵌入式调试中的双向交互终端会话：串口
 - 向会话发送文本或 Hex 数据
 - 读取并清空会话输出缓冲
 - 前台行模式接入会话
-- 停止会话并清理 `.embeddedskills/state.json` 状态
+- 停止会话并清理 `.embedded-agent/state.json` 状态
 
 ## 环境要求
 
@@ -30,9 +30,9 @@ terminal skill 的环境级配置目前为空对象：
 
 交互终端的关键参数通常和具体会话绑定，应在 `start` 命令中显式传入，避免误连设备或误用凭据。
 
-### 会话状态 (`.embeddedskills/state.json`)
+### 会话状态 (`.embedded-agent/state.json`)
 
-工作区下的 `.embeddedskills/state.json` 保存当前后台会话：
+工作区下的 `.embedded-agent/state.json` 保存当前后台会话：
 
 ```json
 {
@@ -42,7 +42,7 @@ terminal skill 的环境级配置目前为空对象：
       "backend": "serial",
       "tcp_port": 23145,
       "pid": 1234,
-      "log_file": ".embeddedskills/logs/terminal/board.log"
+      "log_file": ".embedded-agent/logs/terminal/board.log"
     }
   }
 }
@@ -53,13 +53,13 @@ terminal skill 的环境级配置目前为空对象：
 后台进程日志保存到：
 
 ```text
-.embeddedskills/logs/terminal/
+.embedded-agent/logs/terminal/
 ```
 
 ### 参数优先级
 
 1. **CLI 参数** (`--port`, `--baudrate`, `--host`, `--name` 等) - 最高优先级
-2. **会话状态** (`.embeddedskills/state.json` 中已启动的 `terminal_sessions`)
+2. **会话状态** (`.embedded-agent/state.json` 中已启动的 `terminal_sessions`)
 3. **默认值** - 最低优先级
 
 ## 常用命令
@@ -140,7 +140,7 @@ python scripts/terminal_session.py stop board
 
 1. `python scripts/terminal_session.py list`
 2. `python scripts/terminal_session.py status <会话名>`
-3. `.embeddedskills/logs/terminal/<会话名>.log`
+3. `.embedded-agent/logs/terminal/<会话名>.log`
 4. 串口是否被占用，波特率是否正确
 5. SSH Host 别名是否能被 `ssh -G <别名>` 解析
 6. 是否缺少 `pyserial` 或 OpenSSH 客户端

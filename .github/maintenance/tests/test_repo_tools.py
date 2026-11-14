@@ -122,12 +122,12 @@ class ReleasePackageTests(unittest.TestCase):
                 [path.read_bytes() for path in first_archives],
                 [path.read_bytes() for path in second_archives],
             )
-            with zipfile.ZipFile(first / "embeddedskills-demo-1.0.0.zip") as archive:
+            with zipfile.ZipFile(first / "embedded-agent-demo-1.0.0.zip") as archive:
                 self.assertIn("demo/SKILL.md", archive.namelist())
                 self.assertNotIn("demo/tests/test_demo.py", archive.namelist())
 
             checksum_file = write_checksums(first, first_archives)
-            self.assertIn("embeddedskills-demo-1.0.0.zip", checksum_file.read_text())
+            self.assertIn("embedded-agent-demo-1.0.0.zip", checksum_file.read_text())
 
     def test_release_output_cannot_be_repository_root(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -144,7 +144,7 @@ class ReleasePackageTests(unittest.TestCase):
             (root / "LICENSE").write_text("MIT", encoding="utf-8")
             output = root / "dist"
             output.mkdir()
-            existing = output / "embeddedskills-demo-1.0.0.zip"
+            existing = output / "embedded-agent-demo-1.0.0.zip"
             existing.write_bytes(b"existing")
 
             with self.assertRaises(ValueError):
@@ -163,9 +163,9 @@ class ReleasePackageTests(unittest.TestCase):
             output.mkdir()
             unrelated = output / "keep.txt"
             unrelated.write_text("keep", encoding="utf-8")
-            previous_version = output / "embeddedskills-demo-0.9.0.zip"
+            previous_version = output / "embedded-agent-demo-0.9.0.zip"
             previous_version.write_bytes(b"previous")
-            retired_skill = output / "embeddedskills-retired-1.0.0.zip"
+            retired_skill = output / "embedded-agent-retired-1.0.0.zip"
             retired_skill.write_bytes(b"stale")
 
             build_archives(root, output, "1.0.0")
@@ -220,7 +220,7 @@ class ReleasePackageTests(unittest.TestCase):
 
             self.assertEqual(
                 [path.name for path in archives],
-                ["embeddedskills-1.0.0.zip", "embeddedskills-demo-1.0.0.zip"],
+                ["embedded-agent-1.0.0.zip", "embedded-agent-demo-1.0.0.zip"],
             )
 
     def test_output_inside_skill_is_not_packaged(self) -> None:

@@ -489,9 +489,9 @@ def main() -> None:
             target = last_build.get("target")
             parameter_sources["target"] = "state:target"
         
-        # log_dir: CLI > 工程级配置 > 环境级配置 > 默认值(.embeddedskills/build)
+        # log_dir: CLI > 工程级配置 > 环境级配置 > 默认值(.embedded-agent/build)
         log_dir_raw = args.log_dir or project_config.get("log_dir") or local_config.get("log_dir")
-        log_dir = _resolve_workspace_path(workspace, log_dir_raw, ".embeddedskills/build")
+        log_dir = _resolve_workspace_path(workspace, log_dir_raw, ".embedded-agent/build")
         if args.log_dir:
             parameter_sources["log_dir"] = "cli"
         elif project_config.get("log_dir"):

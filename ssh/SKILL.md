@@ -158,7 +158,7 @@ python scripts/ssh_tunnel.py <别名> --local-port <本地端口> --remote-host 
 # tags: embedded,linux
 # location: lab
 Host 1380-P904
-    HostName 192.168.137.76
+    HostName 192.0.2.10
     User root
     Port 22
     IdentityFile ~/.ssh/id_ed25519
@@ -173,7 +173,7 @@ Host bastion
     IdentityFile ~/.ssh/id_ed25519
 
 Host internal-dev
-    HostName 10.0.1.20
+    HostName 198.51.100.20
     User root
     IdentityFile ~/.ssh/id_ed25519
     ProxyJump bastion
