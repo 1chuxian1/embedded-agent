@@ -13,6 +13,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from workflow_runtime import (  # noqa: E402
+    discover_aw313_projects,
     get_state_entry,
     load_effective_project_config,
     load_workspace_state,
@@ -33,6 +34,7 @@ def discover_projects(root: Path) -> dict:
         "keil_projects": keil_projects,
         "gcc_projects": gcc_projects,
         "eide_projects": eide_projects,
+        "makefile_projects": discover_aw313_projects(root),
     }
 
 
@@ -74,6 +76,12 @@ def main() -> None:
         build_candidates.append("c1-gcc")
     if discovery["eide_projects"]:
         build_candidates.append("c1-eide")
+    if discovery["makefile_projects"]:
+        build_candidates.append("c1-aw313")
+
+    flash_candidates = ["c2-jlink", "c2-openocd", "c2-probe-rs"]
+    if discovery["makefile_projects"]:
+        flash_candidates.append("c2-jieli-isd")
 
     # 从配置中读取 preferred 设置
     preferred = {
@@ -90,7 +98,7 @@ def main() -> None:
         details={
             "workspace": str(workspace),
             "build_candidates": build_candidates,
-            "flash_candidates": ["c2-jlink", "c2-openocd", "c2-probe-rs"],
+            "flash_candidates": flash_candidates,
             "debug_candidates": ["c2-jlink", "c2-openocd", "c2-probe-rs"],
             "observe_candidates": ["c2-jlink:rtt", "c2-openocd:semihosting", "c2-jlink:swo", "c2-openocd:itm", "c2-probe-rs:rtt"],
             "preferred": preferred,
@@ -100,6 +108,7 @@ def main() -> None:
             "keil_projects": len(discovery["keil_projects"]),
             "gcc_projects": len(discovery["gcc_projects"]),
             "eide_projects": len(discovery["eide_projects"]),
+            "makefile_projects": len(discovery["makefile_projects"]),
         },
         state={
             "last_build": get_state_entry(state, "last_build"),
@@ -117,7 +126,7 @@ def main() -> None:
     else:
         print(result["summary"])
         print(f"workspace: {workspace}")
-        print(f"keil: {len(discovery['keil_projects'])}, gcc: {len(discovery['gcc_projects'])}, eide: {len(discovery['eide_projects'])}")
+        print(f"keil: {len(discovery['keil_projects'])}, gcc: {len(discovery['gcc_projects'])}, eide: {len(discovery['eide_projects'])}, aw313: {len(discovery['makefile_projects'])}")
         print(f"preferred: build={preferred['build']}, flash={preferred['flash']}, debug={preferred['debug']}, observe={preferred['observe']}")
 
 

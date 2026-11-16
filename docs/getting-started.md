@@ -102,7 +102,18 @@ CLI 参数
 ```
 
 > [!NOTE]
-> **不需要手动编辑配置文件**。首次使用时直接和 AI 对话，AI 会根据上下文引导你填写工具路径、目标芯片等参数，并自动写入配置文件。
+> **全量安装 skill 不等于配置好了本机环境**：工具链路径、芯片型号都在你的机器上，`config.json` 与 `.embedded-agent/` 也不进版本库。首次接入新工程时，`build` 前会自动做一次只读前置体检，缺项时**不编译**，直接返回一份待问清单；AI 会按清单逐项询问并写入配置。
+
+首次接入也可以主动跑一次初始化，把已探明的工程路径和首选后端写好：
+
+```bash
+# 预览将写入的内容（不落盘）
+python <skill-dir>/w1-workflow/scripts/workflow_init.py --workspace <workspace> --dry-run --json
+# 确认后生成配置骨架；芯片型号等必填项仍由开发者确认
+python <skill-dir>/w1-workflow/scripts/workflow_init.py --workspace <workspace> --json
+```
+
+芯片型号、板级组合、烧录地址一律不代猜；疑似同名误命中的工具（如 JDK 自带的 `JLink.exe`）只告警不写入。详见 [运行环境读取统一规范](runtime-resolution-spec.md)。
 
 ---
 
@@ -132,6 +143,8 @@ Skill 的 `description` 字段定义了触发关键词，AI 会自动识别意�
 | 你说 | AI 触发的 Skill |
 |---|:---:|
 | "帮我编译一下" | `c1-keil` 或 `c1-gcc` |
+| "编译一下 AW313 / 杰理 SDK" | `c1-aw313` |
+| "烧录到 AW313 板子" | `c2-jieli-isd` |
 | "烧录到板子上" | `c2-openocd` 或 `c2-jlink` |
 | "看看串口输出" | `d1-serial` |
 | "单步调试一下" | `c2-openocd` 或 `c2-jlink` |
@@ -162,25 +175,27 @@ Skill 的 `description` 字段定义了触发关键词，AI 会自动识别意�
 
 ## 6. 完整闭环流程
 
+闭环覆盖 A–E 五个阶段：**C（构建烧录）和 D（调试观测）已实现**，A（硬件理解）、B（代码生成）、E（验证交付）规划中。各阶段职责见根 [README](../README.md) 的「阶段体系：A → E」。
+
 ```text
 💬 需求沟通
    │
    ▼
-✍️ 代码生成与优化          ←── 出问题时回到这一步
+✍️ B 代码生成（规划中，当前由 AI 对话完成）   ←── 出问题时回到这一步
    │
    ▼
-🔨 自动编译   c1-keil / c1-gcc / c1-eide
+🔨 C1 构建   c1-keil / c1-gcc / c1-eide / c1-aw313
    │
    │   编译失败 → 🤖 AI 读取编译错误 → 回到「代码生成」
    ▼
-⚡ 自动烧录   c2-jlink / c2-openocd / c2-probe-rs
+⚡ C2 烧录   c2-jlink / c2-openocd / c2-probe-rs / c2-jieli-isd
    │
    ▼
-🔬 自动调试验证   d1-serial 看日志 / c2-jlink 断点单步
+🔬 D1 调试观测   d1-serial 看日志 / c2-jlink 断点单步
    │
    │   调试异常 → 🤖 AI 读取调试信息 → 回到「代码生成」
    ▼
-✅ 提交最终代码
+✅ E 验证交付（规划中）
 ```
 
 当调试发现问题时，AI 会自动形成 **读取错误 → 修改代码 → 重新编译 → 重新烧录 → 重新调试** 的闭环，无需人工干预。

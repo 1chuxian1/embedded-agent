@@ -102,7 +102,18 @@ CLI args
 ```
 
 > [!NOTE]
-> **No need to manually edit config files**. On first use, simply talk to the AI. The AI will guide you to fill in tool paths, target chips, and other parameters based on context, and automatically write them to the config files.
+> **Installing all skills does not configure your machine**: toolchain paths and chip models live on your machine, and `config.json` / `.embedded-agent/` are not committed. On first use of a new project, `build` runs a read-only preflight check; if anything is missing it **does not compile** and returns a structured question list. The AI then asks the developer item by item and writes the config.
+
+You can also initialize explicitly:
+
+```bash
+# Preview what would be written (no files created)
+python <skill-dir>/w1-workflow/scripts/workflow_init.py --workspace <workspace> --dry-run --json
+# Generate the config skeleton; chip models still need developer confirmation
+python <skill-dir>/w1-workflow/scripts/workflow_init.py --workspace <workspace> --json
+```
+
+Chip models, board/interface combinations and flash addresses are never guessed. Suspected name collisions (for example the JDK's `JLink.exe`) only produce a warning and are never written. See [Runtime Resolution Spec](runtime-resolution-spec.md).
 
 ---
 
@@ -132,6 +143,8 @@ The Skill's `description` field defines trigger keywords. The AI automatically r
 | You Say | AI Triggered Skill |
 |---|:---:|
 | "Help me compile" | `c1-keil` or `c1-gcc` |
+| "Build the AW313 / Jieli SDK" | `c1-aw313` |
+| "Flash the AW313 board" | `c2-jieli-isd` |
 | "Flash to the board" | `c2-openocd` or `c2-jlink` |
 | "Check serial output" | `d1-serial` |
 | "Step through debugging" | `c2-openocd` or `c2-jlink` |
@@ -162,25 +175,27 @@ Each invocation result is automatically recorded in the `.embedded-agent/` folde
 
 ## 6. Complete Closed-Loop Workflow
 
+The loop spans phases A–E: **C (build & flash) and D (debug & observe) are implemented**; A (hardware), B (codegen), and E (verify & ship) are planned. Phase responsibilities are described in the root [README](../README.en.md) under "Phase Model: A → E".
+
 ```text
 💬 Requirements
    │
    ▼
-✍️ Code generation & refinement     ←── loop back here on any failure
+✍️ B Codegen (planned; done in conversation today)   ←── loop back here on any failure
    │
    ▼
-🔨 Build   c1-keil / c1-gcc / c1-eide
+🔨 C1 Build   c1-keil / c1-gcc / c1-eide / c1-aw313
    │
-   │   build failed → 🤖 AI reads the errors → back to "Code generation"
+   │   build failed → 🤖 AI reads the errors → back to "Codegen"
    ▼
-⚡ Flash   c2-jlink / c2-openocd / c2-probe-rs
+⚡ C2 Flash   c2-jlink / c2-openocd / c2-probe-rs / c2-jieli-isd
    │
    ▼
-🔬 Debug & verify   d1-serial logs / c2-jlink breakpoints
+🔬 D1 Debug & observe   d1-serial logs / c2-jlink breakpoints
    │
-   │   anomaly → 🤖 AI reads debug output → back to "Code generation"
+   │   anomaly → 🤖 AI reads debug output → back to "Codegen"
    ▼
-✅ Commit
+✅ E Verify & ship (planned)
 ```
 
 When debugging reveals issues, the AI automatically forms a closed loop of **read error → modify code → recompile → reflash → redebug** without human intervention.

@@ -106,6 +106,7 @@
 - `scripts/`
 - `references/`
 - `templates/`（如需要）
+- `tests/`（推荐；`test_*.py` 会被 `.github/maintenance/run_tests.py` 自动发现）
 
 ---
 
@@ -125,8 +126,10 @@ your-skill/
 │   └── your_skill_observe.py
 ├── references/
 │   └── common_devices.json
-└── templates/
-    └── sample.txt
+├── templates/
+│   └── sample.txt
+└── tests/
+    └── test_your_skill.py
 ```
 
 说明：
@@ -135,6 +138,19 @@ your-skill/
 - `exec.py` 负责主命令入口
 - `scan.py` 负责发现/扫描
 - 其他脚本按场景拆分，不要把所有逻辑塞进一个文件
+- `tests/` 下用 `test_*.py`，CI 会自动发现并运行
+
+**命名与阶段前缀**
+
+目录名是唯一标识，必须同时满足：
+
+- 与 `SKILL.md` frontmatter 的 `name` 完全一致，CI 会校验，不一致直接失败
+- 使用「阶段字母 + 数字 + 功能名」：`a*` 硬件理解、`b*` 代码生成、`c1-*` 构建、`c2-*` 烧录、`d1-*` 被动观测、`d2-*` 交互访问、`e*` 验证交付；编排层用 `w1-*`
+- 同一阶段下并列的工具实现共享数字，例如 `c2-jlink` / `c2-openocd` / `c2-probe-rs` / `c2-jieli-isd`
+- 配置段名、`.embedded-agent/config.json` 的键、`--build-backend` 等 CLI 取值与目录名完全相同，不设别名或映射表
+- 新增 skill 后，目录名必须以 `**目录名**` 的形式出现在根 `README.md` 和 `README.en.md`，否则 i18n 校验失败
+
+各阶段的职责与当前状态见根 README 的「阶段体系：A → E」。
 
 ---
 

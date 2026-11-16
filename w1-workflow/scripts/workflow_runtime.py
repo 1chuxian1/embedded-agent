@@ -284,3 +284,25 @@ def parameter_context(*, provider: str, workspace: str | None = None, parameter_
     if not is_missing(config_path):
         context["config_path"] = normalize_path(str(config_path))
     return context
+
+
+SKIP_DISCOVERY_PARTS = {".git", ".venv", "__pycache__", "dist", "node_modules", "objs"}
+
+
+def discover_aw313_projects(root: Path) -> list[str]:
+    """发现杰理 AW31N Makefile SDK：根 Makefile + tools/utils/make.exe + apps/app/post_build。"""
+    projects: set[Path] = set()
+    for makefile in root.rglob("Makefile"):
+        try:
+            relative_parts = makefile.relative_to(root).parts
+        except ValueError:
+            continue
+        if any(part in SKIP_DISCOVERY_PARTS for part in relative_parts):
+            continue
+        candidate = makefile.parent.resolve()
+        if not (candidate / "tools" / "utils" / "make.exe").is_file():
+            continue
+        if not (candidate / "apps" / "app" / "post_build").is_dir():
+            continue
+        projects.add(candidate)
+    return sorted(str(path) for path in projects)

@@ -25,47 +25,25 @@
 > **来源说明**：本项目基于 [zhinkgit/embeddedskills](https://github.com/zhinkgit/embeddedskills)（MIT License）二次开发，原作者 [luhao200](https://github.com/zhinkgit)。在此对原作者的完整设计与实现工作表示感谢。
 > 本项目为独立维护的衍生版本，与上游仓库**无隶属关系，也未获得上游背书**；本仓库的改动与问题由 [1chuxian1](https://github.com/1chuxian1) 负责，请勿向上游仓库反馈本仓库引入的问题。
 
-## ✨ 三大核心优势
+## 为什么做这个项目
 
-### 🔁 嵌入式 AI 工作流闭环
+大模型已经能读懂工程结构、写出可用的驱动和业务代码，也能读懂编译报错并自行修正。嵌入式开发真正的瓶颈不在"写代码"，而在代码之外：编译、烧录、调试、验证要在编译器、烧录器、串口工具之间反复搬运信息，这些动作至今仍靠人完成。
 
-嵌入式开发有一道纯软件开发没有的鸿沟：写完代码只是开始，编译、烧录、调试每一步都需要人在中间传递信息。
+embedded-agent 要解决的就是这一段——让 AI 直接操控这些工具，把整条链路串起来，形成从硬件理解到验证交付的完整闭环。整条链路拆成 5 个阶段：
 
-> AI 改完代码 → **你**手动编译 → **你**手动烧录 → **你**把报错复制给 AI → AI 再改 → **你**再编译……
+| 阶段 | 现状 | 当前缺口 |
+|:---:|---|---|
+| **A** 硬件理解 | ⬜ 待实现 | 原理图解析、引脚冲突校验 |
+| **B** 代码生成 | ⬜ 待实现 | 板级输入、驱动模板、生成后校验 |
+| **C** 构建烧录 | ✅ 已实现 | — |
+| **D** 调试观测 | ✅ 已实现 | — |
+| **E** 验证交付 | ⬜ 待实现 | 断言集、回归流程、发布动作 |
 
-**embedded-agent 把这个循环交给 AI 自己跑：**
-
-```text
-💬 需求沟通
-   │
-   ▼
-✍️ 代码生成与优化          ←── 出问题时回到这一步
-   │
-   ▼
-🔨 自动编译   c1-keil / c1-gcc / c1-eide
-   │
-   │   编译失败 → 🤖 AI 读取编译错误 → 回到「代码生成」
-   ▼
-⚡ 自动烧录   c2-jlink / c2-openocd / c2-probe-rs
-   │
-   ▼
-🔬 自动调试验证   d1-serial 看日志 / c2-jlink 断点单步
-   │
-   │   调试异常 → 🤖 AI 读取调试信息 → 回到「代码生成」
-   ▼
-✅ 提交最终代码
-```
-
-| 环节 | 传统 AI 辅助 | AI + embedded-agent |
-|------|------------|-------------------|
-| 代码编写 | AI 生成 | AI 生成 |
-| 编译构建 | **人工操作** | ✅ AI 调用 Keil / GCC |
-| 烧录下载 | **人工操作** | ✅ AI 调用 J-Link / OpenOCD |
-| 调试验证 | **人工操作** | ✅ AI 断点 / 寄存器 / 内存 |
-| 通信调试 | **人工操作** | ✅ AI 串口 / CAN / 网络 |
-| 错误修正 | **人工转述给 AI** | ✅ AI 读取并自主修正 |
+**当前可用的是 C、D 两段**，构成"能编译、能烧、能看"的最小闭环；A、B、E 只有设计目标。各阶段的职责边界、预留 skill 与参与方式见下文「阶段体系：A → E」。
 
 ---
+
+## ✨ 核心优势
 
 ### 🆓 完全免费，不限 AI 工具
 
@@ -86,9 +64,9 @@
 
 | 维度 | 支持范围 |
 |------|---------|
-| **构建系统** | Keil MDK 工程、CMake 工程 |
+| **构建系统** | Keil MDK 工程、CMake 工程、EIDE 工程、杰理 Makefile SDK |
 | **调试器** | J-Link（SEGGER）、CMSIS-DAP / DAPLink |
-| **烧录框架** | OpenOCD、probe-rs 兼容工具链 |
+| **烧录框架** | OpenOCD、probe-rs 兼容工具链、杰理 USB 升级工具 |
 | **通信总线** | 串口（UART）、CAN / CAN-FD、以太网 |
 
 一条命令安装，AI 即可自动识别工程类型并开始工作：
@@ -99,51 +77,225 @@ npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 
 ---
 
+### 🔌 支持的芯片
+
+构建、烧录、调试三类后端与芯片**解耦**：具体型号由你的工程、本机工具链和探针决定，不由本仓库内置。所以下面区分「怎么支持」和「验证到什么程度」。
+
+| 后端 | 芯片支持方式 | 覆盖范围 | 验证情况 |
+|---|---|---|---|
+| **c1-keil** | 读 `.uvprojx` 里的 Device，调用本机 `UV4.exe` | 本机已安装 DFP 覆盖的全部 ARM 器件 | 仓库内无具体型号样本 |
+| **c1-gcc** | CMake + `arm-none-eabi-` 工具链 | ARM Cortex-M / R / A，取决于工具链与链接脚本 | 同上 |
+| **c1-eide** | EIDE 工程 + 配置的构建器 | 取决于 EIDE 中选择的编译器 | 同上 |
+| **c1-aw313** | 专用，芯片固定在杰理 SDK 内 | 杰理 AW31X 系列：**AW31N**（BLE 5.4）/ **AW313N**，板型 `bd47`，`CHIP_NAME=AW31N` | ✅ 实体 SDK 实测编译通过 |
+| **c2-jlink** | `device` 名称透传给 J-Link | SEGGER 支持列表内的全部器件 | — |
+| **c2-openocd** | `board` / `interface` + `target` 透传 | OpenOCD target 脚本覆盖的器件 | — |
+| **c2-probe-rs** | `chip` 名称透传给 probe-rs | probe-rs 目标列表内的器件 | — |
+
+换句话说：STM32、GD32、N32、CH32、AT32、nRF、ESP32 等芯片，只要本机工具链、DFP 或 OpenOCD target 齐全，就能通过对应的构建与烧录后端接入。本仓库不维护芯片清单，也不做芯片级适配——这既是它通用性的来源，也意味着具体芯片能否跑通取决于你的环境。
+
+杰理 AW31X 是唯一例外：工具链、make 封装、烧录 key 都由官方 SDK 固定，因此 `c1-aw313` / `c2-jieli-isd` 只服务这一系列。各后端分别要装哪些外部工具，见下文「外部依赖」。
+
+---
+
 ## 阶段体系：A → E
 
-这个仓库按嵌入式开发的完整闭环组织 skill。**字母是阶段，数字是阶段内的功能动作**；同一个动作有多种工具实现时，共享编号、并列可选：
+这个仓库按嵌入式开发的完整闭环组织 skill。**字母是阶段，数字是阶段内的功能动作**；同一个动作有多种工具实现时，共享编号、并列可选。编排层用 `W` 前缀，横跨 C / D。
 
 ```text
-C1  构建       c1-keil / c1-gcc / c1-eide            三选一
-C2  烧录       c2-jlink / c2-openocd / c2-probe-rs   三选一
-D1  被动观测   d1-serial / d1-can / d1-net           听设备在说什么
-D2  交互访问   d2-ssh / d2-terminal                  连进去操作
-W1  编排       w1-workflow
+A   硬件理解   读原理图 / 网表 → 板级描述                    规划中
+B   代码生成   板级描述 + 需求 → 可编译工程                   规划中
+C1  构建       c1-keil / c1-gcc / c1-eide / c1-aw313        四选一
+C2  烧录       c2-jlink / c2-openocd / c2-probe-rs / c2-jieli-isd   四选一
+D1  被动观测   d1-serial / d1-can / d1-net                  听设备在说什么
+D2  交互访问   d2-ssh / d2-terminal                         连进去操作
+E   验证交付   单测 / HIL 回归 / 归档 / 发布                 规划中
+W1  编排       w1-workflow                                  串联 C / D
 ```
 
 | 阶段 | 目标 | 产出 | 状态 |
 |:---:|---|---|:---:|
-| **A** 硬件理解 | 读原理图，识别器件、引脚复用、电源与复位时序 | 板级描述（引脚 / 外设 / 时钟） | ⬜ 未实现 |
-| **B** 代码生成 | 依据板级描述与需求生成工程骨架、外设驱动、业务逻辑 | 可编译的工程 | ⬜ 未实现 |
+| **A** 硬件理解 | 读原理图，识别器件、引脚复用、电源与复位时序 | 板级描述（引脚 / 外设 / 时钟） | ⬜ 待实现 |
+| **B** 代码生成 | 依据板级描述与需求生成工程骨架、外设驱动、业务逻辑 | 可编译的工程 | ⬜ 待实现 |
 | **C** 构建烧录 | 编译、链接、产出镜像、烧进设备 | 固件镜像 + 烧录结果 | ✅ 已实现 |
 | **D** 调试与观测 | 定位设备行为：探针调试、串口日志、总线报文、抓包、远程现场 | 缺陷定位或验证结论 | ✅ 已实现 |
-| **E** 验证交付 | 主机侧单测、硬件在环回归、版本归档与发布 | 可交付固件与报告 | ⬜ 未实现 |
+| **E** 验证交付 | 主机侧单测、硬件在环回归、版本归档与发布 | 可交付固件与报告 | ⬜ 待实现 |
 
-**当前落地的是中间两段**：C 和 D 构成"能编译、能烧、能看"的最小闭环，由 `w1-workflow` 串联。A / B / E 是后续要补的部分。
-
-> D 阶段目前覆盖的是**观测通道**：`d1-*` 被动接收（串口 / CAN / 抓包），`d2-*` 主动交互（SSH / 终端会话）。CPU 级调试——断点、单步、寄存器、栈回溯——仍由 `c2-*` 提供，尚未独立成目录。
+各阶段的目录命名、`SKILL.md` 约定与 CI 校验规则见 [Skill 模板参考](docs/skill-template-reference.md)；具体 skill 的能力与子命令见下文章节。
 
 ---
 
-## Skill 一览
+## A 阶段 · 硬件理解（待实现）
 
-| 分类 | Skill | 能做什么 | 主要子命令 |
-|:---:|:---:|---|---|
-| 🔨 C1 构建 | **c1-keil** | Keil MDK 工程扫描、Target 枚举、编译、重建、清理 | `scan` `targets` `build` `rebuild` `clean` `flash` |
-| 🔨 C1 构建 | **c1-gcc** | CMake 型 GCC 工程配置、编译、大小分析 | `scan` `presets` `configure` `build` `rebuild` `size` |
-| 🔨 C1 构建 | **c1-eide** | EIDE 工程扫描、配置枚举、构建和大小分析 | `scan` `configs` `build` `rebuild` `clean` `size` |
-| ⚡ C2 烧录 | **c2-jlink** | 烧录、读写内存/寄存器、RTT/SWO、GDB 调试 | `flash` `read-mem` `write-mem` `regs` `rtt` `swo` + GDB |
-| ⚡ C2 烧录 | **c2-openocd** | 烧录、擦除、GDB/Telnet、Semihosting/ITM | `flash` `erase` `reset` `gdb-server` `semihosting` `itm` |
-| ⚡ C2 烧录 | **c2-probe-rs** | 探针发现、烧录、复位、内存读写、GDB 调试、RTT | `list` `info` `flash` `erase` `reset` `read-mem` `write-mem` `gdb` `rtt` |
-| 🔬 D1 观测 | **d1-serial** | 扫描串口、实时监控、发送数据、Hex 查看 | `scan` `monitor` `send` `hex` `log` |
-| 🔬 D1 观测 | **d1-can** | CAN/CAN-FD 监控、发帧、DBC 解码、统计 | `scan` `monitor` `send` `decode` `stats` |
-| 🔬 D1 观测 | **d1-net** | 抓包分析、连通性测试、端口扫描、流量统计 | `capture` `analyze` `ping` `scan` `stats` |
-| ⌨ D2 交互 | **d2-ssh** | SSH 配置、环境解析、只读探测、远程命令、上传下载、跳板机和端口转发 | `list` `find` `resolve` `show` `add` + exec/probe/transfer/tunnel |
-| ⌨ D2 交互 | **d2-terminal** | 串口、SSH、本地 Shell 双向交互会话 | `start` `send` `read` `attach` `stop` |
-| 🎯 W1 编排 | **w1-workflow** | 自动识别工程 → 选择工具链 → 串联全流程 | `plan` `build` `build-flash` `build-debug` `observe` `diagnose` |
+**目标**：让 AI 先读懂板子再动代码——从原理图、网表、引脚表和器件手册中提取板级事实，形成后续代码生成和调试都依赖的"板级描述"。
+
+**预期产出**：
+
+| 产出 | 内容 |
+|---|---|
+| 引脚复用表 | 每个引脚的外设功能、上下拉、复用冲突、默认电平 |
+| 外设清单 | 器件型号、总线地址、中断号、关键时序参数 |
+| 电源与复位 | 供电域、上电时序、复位源、启动模式 |
+| 时钟树 | 晶振频率、PLL 配置、各总线时钟 |
+
+**计划中的 skill**（命名预留，尚未实现）：`a1-schematic`（原理图 / 网表解析）、`a2-pinmap`（引脚复用核对）、`a3-power`（电源与复位时序）。
+
+**现在能做到什么**：本仓库所有 skill 都从"已有工程"开始。板级信息目前需要你以文档或口头方式提供给 AI，AI 会把它写进工程注释或 `.embedded-agent/config.json`，但没有结构化提取和冲突校验。
+
+> 状态：⬜ 待实现。若要参与，按 [Skill 模板参考](docs/skill-template-reference.md) 的约定新增 `a*` 目录即可，编号规则见上。
+
+---
+
+## B 阶段 · 代码生成（待实现）
+
+**目标**：把"板级描述 + 需求"变成可编译工程，而不是让 AI 从零猜寄存器地址和时钟配置。
+
+**预期产出**：
+
+| 产出 | 内容 |
+|---|---|
+| 工程骨架 | 启动文件、链接脚本、时钟初始化、中断向量 |
+| 外设驱动 | GPIO / UART / SPI / I2C / ADC / PWM 等按需生成 |
+| 业务逻辑 | 状态机、协议栈接入、任务划分 |
+| 生成即校验 | 生成后自动走 C 阶段编译，把错误回灌给代码生成 |
+
+**计划中的 skill**（命名预留，尚未实现）：`b1-scaffold`（工程骨架）、`b2-driver`（外设驱动生成）、`b3-validate`（生成后静态检查与编译联调）。
+
+**现在能做到什么**：AI 本身就能写代码，配合 C 阶段的编译反馈已经能形成"写 → 编 → 改"的闭环；缺的是结构化的板级输入、可复用的驱动模板，以及生成结果的一致性检查。
+
+> 状态：⬜ 待实现。当前实践中，B 阶段由 AI 对话直接完成，C 阶段提供编译验证。
+
+---
+
+## C 阶段 · 构建与烧录（已实现）
+
+C 阶段回答两个问题：**代码能不能编过**、**编出来的东西能不能进板子**。对应 C1 构建与 C2 烧录两个功能动作，每个动作有多个并列的工具后端。
+
+### C1 构建
+
+| Skill | 能做什么 | 主要子命令 |
+|:---:|---|---|
+| **c1-keil** | Keil MDK 工程扫描、Target 枚举、编译、重建、清理 | `scan` `targets` `build` `rebuild` `clean` `flash` |
+| **c1-gcc** | CMake 型 GCC 工程配置、编译、大小分析 | `scan` `presets` `configure` `build` `rebuild` `size` |
+| **c1-eide** | EIDE 工程扫描、配置枚举、构建和大小分析 | `scan` `configs` `build` `rebuild` `clean` `size` |
+| **c1-aw313** | 杰理 AW31N/AW313N Makefile SDK 编译 + 生成烧录镜像 `app.bin` + 打包固件 `jl_isd.fw` / `update.ufw`、日志解析与体积分析 | `scan` `targets` `build` `clean` `size` `verify` |
+
+覆盖的构建系统：Keil MDK 工程、CMake 工程、EIDE 工程、杰理私有工具链的纯 Makefile SDK。
+
+**依赖**：Keil MDK（`UV4.exe`）；CMake + Ninja/Make + ARM GNU Toolchain；EIDE 扩展；杰理 pi32 工具链（`C:/JL/pi32/bin`）与 SDK 自带 `tools/utils`。
+
+### C2 烧录
+
+| Skill | 能做什么 | 主要子命令 |
+|:---:|---|---|
+| **c2-jlink** | 烧录、读写内存/寄存器、RTT/SWO、GDB 调试 | `flash` `read-mem` `write-mem` `regs` `rtt` `swo` + GDB |
+| **c2-openocd** | 烧录、擦除、GDB/Telnet、Semihosting/ITM | `flash` `erase` `reset` `gdb-server` `semihosting` `itm` |
+| **c2-probe-rs** | 探针发现、烧录、复位、内存读写、GDB 调试、RTT | `list` `info` `flash` `erase` `reset` `read-mem` `write-mem` `gdb` `rtt` |
+| **c2-jieli-isd** | 杰理 USB 升级工具烧录与固件打包（AW31N 专用，仅 flash） | `status` `plan` `flash` |
+
+**依赖**：SEGGER J-Link Software + `arm-none-eabi-gdb`；OpenOCD + 调试器驱动（ST-Link / CMSIS-DAP / DAPLink / FTDI）；probe-rs CLI；杰理 USB 升级工具与 SDK 自带 `isd_download.exe` / `ufw_maker.exe`。
 
 > [!TIP]
-> `Keil / GCC` 与 `J-Link / OpenOCD / probe-rs` 可自由正交组合，六种搭配均可开箱即用。
+> `Keil / GCC / EIDE` 与 `J-Link / OpenOCD / probe-rs` 可自由正交组合，多种搭配均可开箱即用。杰理 AW313 是固定组合：`c1-aw313`（编译 + 镜像 + 固件打包）→ `c2-jieli-isd`（只烧录），由 `w1-workflow` 串联。
+
+> [!WARNING]
+> Windows 下若要让 `probe-rs` 驱动 `J-Link`，通常需要把驱动切到 `WinUSB`，这会影响 SEGGER 官方工具继续使用。若你仍依赖 J-Link 官方工具链，优先使用 `c2-jlink`。
+
+### C 阶段的配置与产物
+
+**三层配置**，按需覆盖，优先级从高到低：
+
+```
+CLI 参数  ──►  skill/config.json（工具路径、本机硬件参数）
+          ──►  .embedded-agent/config.json（目标芯片、接口、日志目录）
+          ──►  .embedded-agent/state.json（最近一次构建/烧录/调试记录）
+          ──►  默认值
+```
+
+> [!NOTE]
+> 目录名、`SKILL.md` 的 `name`、`.embedded-agent/config.json` 的配置段名、以及 `--build-backend`
+> 等 CLI 取值，全部使用同一套带阶段前缀的名字（`c` 构建烧录 / `d` 调试与观测 / `w` 编排），
+> 只有一套命名，不存在别名或映射表。
+
+**首次接入新工程**：全量安装只装了脚本，本机工具链路径与芯片型号仍需提供。`build` 前会自动做只读前置体检，缺项时**不编译**并返回 `config_required` 待问清单（每项含要问的问题、该写到哪个文件）；也可先跑 `w1-workflow/scripts/workflow_init.py --workspace <workspace> --dry-run --json` 预览配置骨架。芯片型号、板级组合、烧录地址一律不代猜，详见 [快速上手](docs/getting-started.md) 与 [运行环境读取统一规范](docs/runtime-resolution-spec.md)。
+
+**统一日志与产物目录：**
+
+```
+workspace/
+└── .embedded-agent/
+    ├── config.json     ← 工程级配置（芯片、接口、首选后端）
+    ├── state.json      ← 最近一次构建/烧录/调试记录
+    ├── build/          ← 编译日志与 hex/bin 产物
+    └── logs/
+        ├── serial/     ← 串口监控日志
+        ├── can/        ← CAN 报文日志
+        └── net/        ← 网络抓包文件
+```
+
+---
+
+## D 阶段 · 调试与观测（已实现）
+
+D 阶段回答：**设备实际在干什么**。分两条路径——被动听设备输出，主动连进去操作。
+
+### D1 被动观测
+
+| Skill | 能做什么 | 主要子命令 |
+|:---:|---|---|
+| **d1-serial** | 扫描串口、实时监控、发送数据、Hex 查看 | `scan` `monitor` `send` `hex` `log` |
+| **d1-can** | CAN/CAN-FD 监控、发帧、DBC 解码、统计 | `scan` `monitor` `send` `decode` `stats` |
+| **d1-net** | 抓包分析、连通性测试、端口扫描、流量统计 | `capture` `analyze` `ping` `scan` `stats` |
+
+**依赖**：pyserial + USB 转串口驱动；python-can + cantools；Wireshark（tshark）+ Npcap。
+
+### D2 交互访问
+
+| Skill | 能做什么 | 主要子命令 |
+|:---:|---|---|
+| **d2-ssh** | SSH 配置、环境解析、只读探测、远程命令、上传下载、跳板机和端口转发 | `list` `find` `resolve` `show` `add` + exec/probe/transfer/tunnel |
+| **d2-terminal** | 串口、SSH、本地 Shell 双向交互会话 | `start` `send` `read` `attach` `stop` |
+
+**依赖**：OpenSSH 客户端（`ssh` / `scp` / `ssh-keygen`）；串口后端还需 pyserial。
+
+### D 阶段的边界
+
+D 阶段目前覆盖的是**观测通道**：`d1-*` 被动接收（串口 / CAN / 抓包），`d2-*` 主动交互（SSH / 终端会话）。CPU 级调试——断点、单步、寄存器、栈回溯——仍由 `c2-*` 提供，尚未独立成目录。
+
+---
+
+## E 阶段 · 验证交付（待实现）
+
+**目标**：把"能跑"变成"可交付"——用可重复的验证替代人眼确认，用归档和发布流程替代手工拷文件。
+
+**预期产出**：
+
+| 产出 | 内容 |
+|---|---|
+| 主机侧单测 | 业务逻辑在 PC 上运行，不依赖目标板 |
+| 硬件在环回归 | 目标板跑用例，经串口 / 探针采集并断言结果 |
+| 版本归档 | 固件 + 配置 + 测试报告打包，可追溯构建来源 |
+| 发布 | 版本号、变更记录、OTA 包生成 |
+
+**计划中的 skill**（命名预留，尚未实现）：`e1-unittest`（主机侧单测）、`e2-hil`（硬件在环回归）、`e3-release`（归档与发布）。
+
+**现在能做到什么**：C 阶段的 `size` / `verify` 能做构建产物自检，D 阶段能采集串口与总线数据；但没有断言集、没有回归流程、没有归档和发布动作。
+
+> 状态：⬜ 待实现。
+
+---
+
+## W1 · 流程编排（横跨 C / D，已实现）
+
+| Skill | 能做什么 | 主要子命令 |
+|:---:|---|---|
+| **w1-workflow** | 自动识别工程 → 选择工具链 → 串联全流程 | `init` `preflight` `plan` `build` `build-flash` `build-debug` `observe` `diagnose` |
+
+- **发现与选择**：扫描 workspace 中的 Keil / GCC / EIDE / 杰理 Makefile 工程，按配置或唯一候选选择构建与烧录后端；多候选时只返回列表，不自动猜测。
+- **串联**：通过 `.embedded-agent/state.json` 在构建、烧录、调试、观测之间传递产物路径，不重复解析中间结果。
+- **首次接入**：`preflight` 做只读体检（缺什么、该写哪个文件），`init` 生成配置骨架；`build` 前自动体检，缺配置时不启动编译。
+- **聚合**：把底层 skill 的 JSON 结果收拢成一份阶段性结论，失败时指出断在哪个阶段。
+
+AW313 组合示例：`workflow_run.py build-flash --build-backend c1-aw313 --flash-backend c2-jieli-isd`。
 
 ---
 
@@ -176,6 +328,36 @@ git clone https://github.com/1chuxian1/embedded-agent .claude/skills/embedded-ag
 
 > [!NOTE]
 > **[→ 完整安装与使用手册](docs/getting-started.md)**，包含截图演示和配置说明。
+
+---
+
+## 外部依赖
+
+Skill 本身只是 Python 脚本，真正干活的是下面这些外部工具。**缺哪个都不会静默失败**：`w1-workflow` 的前置体检会在编译/烧录前把缺项列成待确认清单，或者由对应 skill 直接报 `*_not_found`。
+
+| 阶段 | Skill | 需要安装 | 备注 |
+|:---:|---|---|---|
+| C1 | **c1-keil** | Keil MDK（`UV4.exe`） | 路径写 `c1-keil/config.json` 的 `uv4_exe`，或保证在 PATH |
+| C1 | **c1-gcc** | CMake · Ninja/Make · ARM GNU Toolchain（`arm-none-eabi-`） | 以 `CMakePresets.json` 驱动 |
+| C1 | **c1-eide** | EIDE 扩展及其中选定的编译器 | 走 `unify_builder.exe` |
+| C1 | **c1-aw313** | 杰理 pi32 工具链（`C:/JL/pi32/bin`：clang + `q32s-lto-wrapper`）+ SDK 自带 `tools/utils`（`make.exe` / `true.exe` / `fixbat.exe`） | 工具链随杰理 SDK 提供；不在 PATH 也能用，脚本自行注入 |
+| C2 | **c2-jlink** | SEGGER J-Link Software · `arm-none-eabi-gdb` | Windows 上 `JLink.exe` 建议写绝对路径：PATH 里可能命中的是 JDK 的同名工具 |
+| C2 | **c2-openocd** | OpenOCD · 调试器驱动（ST-Link / CMSIS-DAP / DAPLink / FTDI） | `board` / `target` 取决于 OpenOCD 脚本 |
+| C2 | **c2-probe-rs** | probe-rs CLI · `arm-none-eabi-gdb` | |
+| C2 | **c2-jieli-isd** | 杰理 SDK 自带 `isd_download.exe` / `ufw_maker.exe` · USB 升级工具驱动 | 目标板需进入编程模式 |
+| D1 | **d1-serial** | pyserial · USB 转串口驱动 | |
+| D1 | **d1-can** | python-can · cantools · pyserial · USB-CAN 驱动 | |
+| D1 | **d1-net** | Wireshark（`tshark`）· Npcap | |
+| D2 | **d2-ssh** | OpenSSH 客户端（`ssh` / `scp` / `ssh-keygen`） | |
+| D2 | **d2-terminal** | pyserial（串口后端）· OpenSSH 客户端（SSH 后端） | |
+| W1 | **w1-workflow** | 无独立依赖，调用上表各 skill | 只负责编排 |
+
+> **Python**：3.10+。skill 脚本只用标准库，除 CAN、串口、terminal 的串口后端外无需 `pip install`；本仓库单测在 Python 3.13 上全量通过。
+
+> **最小集合**：只做「编译 → 烧录 → 看日志」时，装一条链就行。STM32 这类用 Keil 或 CMake + J-Link/OpenOCD，再补 `pyserial`；杰理 AW31N / AW313N 只需官方 SDK 自带的工具链，不用额外装任何东西。
+
+> [!WARNING]
+> Windows 下若要让 `probe-rs` 驱动 `J-Link`，通常需要把驱动切到 `WinUSB`，这会影响 SEGGER 官方工具继续使用。若你仍依赖 J-Link 官方工具链，优先使用 `c2-jlink`。
 
 ---
 
@@ -215,82 +397,42 @@ git clone https://github.com/1chuxian1/embedded-agent .claude/skills/embedded-ag
 
 </details>
 
-<br>
-
-**三层配置**，按需覆盖，优先级从高到低：
-
-```
-CLI 参数  ──►  skill/config.json（工具路径、硬件参数）
-          ──►  .embedded-agent/config.json（目标芯片、接口、日志目录）
-          ──►  .embedded-agent/state.json（最近一次构建/烧录/调试记录）
-          ──►  默认值
-```
-
-> [!NOTE]
-> 目录名、`SKILL.md` 的 `name`、`.embedded-agent/config.json` 的配置段名、以及 `--build-backend`
-> 等 CLI 取值，全部使用同一套带阶段前缀的名字（`c` 构建烧录 / `d` 调试与观测 / `w` 编排），
-> 只有一套命名，不存在别名或映射表。
-
-**统一日志目录：**
-
-```
-workspace/
-└── .embedded-agent/
-    ├── build/          ← 编译日志与 hex/bin 产物
-    └── logs/
-        ├── serial/     ← 串口监控日志
-        ├── can/        ← CAN 报文日志
-        └── net/        ← 网络抓包文件
-```
-
-> [!IMPORTANT]
-> 本项目的工程级工作目录为 `.embedded-agent/`，与上游的 `.embeddedskills/` **互不通用**。
-> 如从上游版本迁移已有工程，请重命名该目录后再使用：Windows `ren .embeddedskills .embedded-agent`，Linux/macOS `mv .embeddedskills .embedded-agent`。
-
----
-
-## 外部依赖
-
-<details>
-<summary>展开查看各 Skill 所需依赖</summary>
-
-| Skill | 依赖 |
-|---|---|
-| c1-keil | Keil MDK (UV4.exe) |
-| c1-gcc | CMake · Ninja/Make · ARM GNU Toolchain |
-| c2-jlink | SEGGER J-Link Software · arm-none-eabi-gdb |
-| c2-openocd | OpenOCD · 调试器驱动 (ST-Link / CMSIS-DAP / DAPLink / FTDI) |
-| c2-probe-rs | probe-rs CLI · arm-none-eabi-gdb |
-| d1-serial | pyserial · USB 转串口驱动 |
-| d1-can | python-can · cantools · pyserial · USB-CAN 驱动 |
-| d1-net | Wireshark (tshark) · Npcap |
-| d2-ssh | OpenSSH 客户端 (`ssh` / `scp` / `ssh-keygen`) |
-| d2-terminal | pyserial（串口后端）· OpenSSH 客户端（SSH 后端） |
-
-> 除 CAN、串口和 terminal 的串口后端外，所有 Skill 均基于 Python 标准库实现，无需额外安装 Python 依赖。
-
-> [!WARNING]
-> Windows 下若要让 `probe-rs` 驱动 `J-Link`，通常需要把驱动切到 `WinUSB`，这会影响 SEGGER 官方工具继续使用。若你仍依赖 J-Link 官方工具链，优先继续使用现有 `jlink` skill。
-
-</details>
-
 ---
 
 ## 完成进度
 
-| Skill | 状态 |
-|---|:---:|
-| c1-keil | ✅ 已完成测试 |
-| c1-gcc | ✅ 已完成测试 |
-| c1-eide | 🔧 待测试 |
-| c2-jlink | ✅ 已完成测试 |
-| c2-openocd | ✅ 已完成测试 |
-| c2-probe-rs | ✅ 已完成测试 |
-| d1-serial | ✅ 已完成测试 |
-| d1-can | 🔧 待测试 |
-| d1-net | ✅ 已完成测试 |
-| d2-ssh | ✅ 已完成测试 |
-| d2-terminal | 🔧 待硬件测试 |
-| w1-workflow | ✅ 已完成测试 |
-| platformio | 🔧 待支持 |
-| pyocd | 🔧 待支持 |
+**按阶段：**
+
+| 阶段 | 状态 | 说明 |
+|:---:|:---:|---|
+| A 硬件理解 | ⬜ 待实现 | 无 skill 目录 |
+| B 代码生成 | ⬜ 待实现 | 无 skill 目录 |
+| C 构建与烧录 | ✅ 已实现 | `c1-eide` 待测试；`c2-jieli-isd` 待硬件验证 |
+| D 调试与观测 | ✅ 已实现 | `d1-can` 待测试；`d2-terminal` 待硬件验证 |
+| E 验证交付 | ⬜ 待实现 | 无 skill 目录 |
+| W1 编排 | ✅ 已实现 | 已接入 C / D 全部后端 |
+
+**按 skill：**
+
+| 阶段 | Skill | 状态 |
+|:---:|:---:|:---:|
+| C1 | **c1-keil** | ✅ 已完成测试 |
+| C1 | **c1-gcc** | ✅ 已完成测试 |
+| C1 | **c1-eide** | 🔧 待测试 |
+| C1 | **c1-aw313** | ✅ 已完成测试（真实编译 + 单测） |
+| C2 | **c2-jlink** | ✅ 已完成测试 |
+| C2 | **c2-openocd** | ✅ 已完成测试 |
+| C2 | **c2-probe-rs** | ✅ 已完成测试 |
+| C2 | **c2-jieli-isd** | 🔧 待硬件测试（逻辑与单测已验证） |
+| D1 | **d1-serial** | ✅ 已完成测试 |
+| D1 | **d1-can** | 🔧 待测试 |
+| D1 | **d1-net** | ✅ 已完成测试 |
+| D2 | **d2-ssh** | ✅ 已完成测试 |
+| D2 | **d2-terminal** | 🔧 待硬件测试 |
+| W1 | **w1-workflow** | ✅ 已完成测试 |
+
+**待支持的后端**（归入现有阶段，不属于新阶段）：`platformio`（C 阶段构建）、`pyocd`（C 阶段烧录 / D 阶段调试）。
+
+---
+
+> 有问题请提 [GitHub Issues](https://github.com/1chuxian1/embedded-agent/issues)，欢迎贡献 PR。
