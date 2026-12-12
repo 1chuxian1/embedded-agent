@@ -171,6 +171,34 @@ def check_i18n_entrypoints(root: Path) -> list[str]:
     return errors
 
 
+# AGPL 库只允许在白名单文件的函数体内导入；模块顶层导入会使许可传染整个分发物
+AGPL_MODULES = {"altium_monkey"}
+AGPL_ALLOWLIST = {"a1-schematic/scripts/readers/altium.py"}
+
+
+def check_agpl_isolation(root: Path) -> list[str]:
+    errors: list[str] = []
+    for path in matching_files(root, "*.py"):
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        except (SyntaxError, UnicodeDecodeError):
+            continue
+        rel = path.relative_to(root).as_posix()
+        for node in tree.body:
+            names = []
+            if isinstance(node, ast.Import):
+                names = [alias.name.split(".")[0] for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                names = [node.module.split(".")[0]]
+            for name in names:
+                if name in AGPL_MODULES and rel not in AGPL_ALLOWLIST:
+                    errors.append(
+                        f"{rel}: module-level import of AGPL module {name!r} is not allowed"
+                        f" (function-scope import inside {sorted(AGPL_ALLOWLIST)[0]} only)"
+                    )
+    return errors
+
+
 def run_checks(root: Path) -> list[str]:
     errors: list[str] = []
     checks = [
@@ -179,6 +207,7 @@ def run_checks(root: Path) -> list[str]:
         check_json,
         check_markdown_links,
         check_i18n_entrypoints,
+        check_agpl_isolation,
     ]
     for check in checks:
         current = check(root)

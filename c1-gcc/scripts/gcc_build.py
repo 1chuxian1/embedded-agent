@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -166,6 +167,42 @@ def _terminate_process_tree(proc: subprocess.Popen) -> None:
         proc.wait(timeout=1)
     except subprocess.TimeoutExpired:
         proc.kill()
+
+
+def _prepend_toolchain_path(local_config: dict, project_config: dict) -> list[str]:
+    """把工具链相关目录放到子进程 PATH 最前，返回生效的目录列表。
+
+    一个路径里可以用 os.pathsep 分隔多个目录（如 gcc 的 bin 与 ninja 的 bin 不在一处）。
+    CMake 通过 PATH 查找 arm-none-eabi-gcc / ninja；工具链装在非默认位置时靠这里注入，
+    不要求用户改系统环境变量。
+    """
+    raw = project_config.get("toolchain_path") or local_config.get("toolchain_path") or ""
+    if not raw:
+        return []
+    dirs = []
+    for part in str(raw).split(os.pathsep):
+        path = Path(part.strip()).expanduser()
+        if part.strip() and path.is_dir():
+            dirs.append(str(path.resolve()))
+    if not dirs:
+        return []
+    os.environ["PATH"] = os.pathsep.join(dirs) + os.pathsep + os.environ.get("PATH", "")
+    return dirs
+
+
+def _apply_extra_env(local_config: dict, project_config: dict) -> list[str]:
+    """把配置里的 env 字典注入当前进程环境，返回生效的键名列表。
+
+    构建脚本常需要外部路径（如 HAL 库根目录），写进配置比让用户每次导出环境变量更稳。
+    """
+    merged: dict[str, str] = {}
+    for source in (local_config.get("env"), project_config.get("env")):
+        if isinstance(source, dict):
+            merged.update({str(k): str(v) for k, v in source.items() if v})
+    if not merged:
+        return []
+    os.environ.update(merged)
+    return sorted(merged)
 
 
 def run_configure(cmake_exe: str, project: str, preset: str, log_dir: str) -> dict:
@@ -391,6 +428,12 @@ def main() -> None:
     last_build = get_state_entry(state, "last_build")
 
     parameter_sources: dict[str, str] = {}
+    toolchain_path = _prepend_toolchain_path(local_config, project_config)
+    if toolchain_path:
+        parameter_sources["toolchain_path"] = os.pathsep.join(toolchain_path)
+    extra_env = _apply_extra_env(local_config, project_config)
+    if extra_env:
+        parameter_sources["env"] = ",".join(extra_env)
     try:
         # cmake_exe: CLI > 环境级配置 > PATH 默认值(cmake)
         cmake_exe, parameter_sources["cmake"] = resolve_param(
@@ -399,6 +442,10 @@ def main() -> None:
             config=local_config,
             config_keys=["cmake_exe"],
         )
+        if is_missing(cmake_exe):
+            cmake_exe = project_config.get("cmake_exe")
+            if not is_missing(cmake_exe):
+                parameter_sources["cmake"] = "project_config:cmake_exe"
         if is_missing(cmake_exe):
             cmake_exe = "cmake"
             parameter_sources["cmake"] = "default:path:cmake"

@@ -540,6 +540,115 @@ def observe_project(workspace: Path, full_config: dict, explicit: str | None) ->
     return {"status": "ok", "action": "observe", "summary": "已生成 probe-rs RTT 观察命令", "details": {"command": cmd, "backend": "c2-probe-rs"}}
 
 
+HARDWARE_CHAIN = (
+    ("a1-schematic", "schematic_build.py"),
+    ("a2-circuit", "circuit_build.py"),
+    ("a3-pinmap", "pinmap_build.py"),
+    ("a4-power", "power_build.py"),
+    ("a5-clock", "clock_build.py"),
+)
+
+FIRMWARE_CHAIN = (
+    ("b1-scaffold", "scaffold_build.py"),
+    ("b2-driver", "driver_build.py"),
+    ("b3-validate", "validate_build.py"),
+)
+
+
+def _run_skill_chain(workspace: Path, chain, action: str, ok_summary: str, precheck: dict | None = None, extra_args: dict | None = None) -> dict:
+    """通用 skill 串联：可选前置检查 → 依次执行，任一步失败即停。
+
+    extra_args: {skill 名: [额外 CLI 参数]}，按 skill 追加参数。
+    """
+    steps: list[dict] = []
+    if precheck and not precheck["path"].is_file():
+        return {
+            "status": "error",
+            "action": action,
+            "error": precheck["error"],
+            "details": {"steps": steps},
+        }
+    for skill, script in chain:
+        cmd = [PYTHON_EXE, skill_script(skill, script), "--workspace", str(workspace)]
+        cmd.extend(extra_args.get(skill, []) if extra_args else [])
+        step_result = run_json(cmd, workspace)
+        steps.append(
+            {
+                "skill": skill,
+                "status": step_result.get("status", "error"),
+                "summary": step_result.get("summary", ""),
+            }
+        )
+        if step_result.get("status") != "ok":
+            return {
+                "status": "error",
+                "action": action,
+                "summary": f"{skill} 执行失败：{step_result.get('summary', '')}",
+                "error": {
+                    "code": f"{skill}_failed",
+                    "message": (step_result.get("error") or {}).get("message") or step_result.get("summary", f"{skill} 失败"),
+                },
+                "details": {"steps": steps},
+            }
+    return {
+        "status": "ok",
+        "action": action,
+        "summary": ok_summary,
+        "details": {"steps": steps},
+    }
+
+
+def verify_hardware(workspace: Path) -> dict:
+    """A 阶段全链路：a1 解析 → a2 核验 → a3/a4/a5 派生 board.yaml。任一步失败即停。"""
+    result = _run_skill_chain(
+        workspace,
+        HARDWARE_CHAIN,
+        "verify-hardware",
+        "A 阶段全链路完成（a1→a5），board.yaml 已生成",
+        precheck={
+            "path": workspace / ".embedded-agent" / "schematic" / "chip_pins.json",
+            "error": {
+                "code": "missing_chip_pins",
+                "message": "缺少 .embedded-agent/schematic/chip_pins.json：可先运行 a1 解析后用 a2 的 chip_pins_generate.py 从网表生成骨架，再人工核对",
+            },
+        },
+    )
+    if result.get("status") == "ok":
+        result["details"]["board_yaml"] = str(workspace / ".embedded-agent" / "board.yaml")
+    return result
+
+
+def generate_firmware(workspace: Path, compile_flag: bool = False) -> dict:
+    """B 阶段全链路：b1 骨架 → b2 驱动桩 → b3 校验（--compile 时含真实编译）。任一步失败即停。"""
+    extra_args = {"b3-validate": ["--compile"]} if compile_flag else None
+    ok_summary = (
+        "B 阶段全链路完成（b1→b3，含编译联调），工程骨架已生成、通过架构校验并完成真实构建"
+        if compile_flag
+        else "B 阶段全链路完成（b1→b3），工程骨架已生成并通过架构校验"
+    )
+    result = _run_skill_chain(
+        workspace,
+        FIRMWARE_CHAIN,
+        "generate-firmware",
+        ok_summary,
+        precheck={
+            "path": workspace / ".embedded-agent" / "schematic" / "circuit_facts.json",
+            "error": {
+                "code": "missing_circuit_facts",
+                "message": "缺少 .embedded-agent/schematic/circuit_facts.json：请先运行 verify-hardware（a1→a5）产出硬件事实",
+            },
+        },
+        extra_args=extra_args,
+    )
+    if result.get("status") == "ok":
+        result["details"]["project_dir"] = str(workspace / "firmware")
+        if compile_flag:
+            b3_step = next((s for s in result["details"]["steps"] if s["skill"] == "b3-validate"), None)
+            if b3_step:
+                result["details"]["compile_summary"] = b3_step["summary"]
+    return result
+
+
 def diagnose(workspace: Path, full_config: dict, discovery: dict, state: dict) -> dict:
     workflow_config = full_config.get("w1-workflow", {})
     hints = []
@@ -569,7 +678,9 @@ def diagnose(workspace: Path, full_config: dict, discovery: dict, state: dict) -
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="workflow run")
-    parser.add_argument("action", choices=["plan", "build", "build-flash", "build-debug", "observe", "diagnose"])
+    parser.add_argument("action", choices=["plan", "build", "build-flash", "build-debug", "observe", "verify-hardware", "generate-firmware", "diagnose"])
+    parser.add_argument("--compile", dest="fw_compile", action="store_true",
+                        help="generate-firmware 时让 b3 追加真实编译联调（需工具链与 HAL 就绪）")
     parser.add_argument("--workspace", default=None, help="workspace 根目录，默认当前目录")
     parser.add_argument("--config", default=None, help="workflow config.json 路径（已废弃，仅保留兼容性）")
     parser.add_argument("--build-backend", choices=["auto", *BUILD_SKILLS], default=None)
@@ -689,6 +800,10 @@ def main() -> None:
         result = observe_project(workspace, full_config, args.observe_backend)
         if result.get("status") == "ok" and result.get("details", {}).get("backend"):
             used_backends["preferred_observe"] = result["details"]["backend"]
+    elif args.action == "verify-hardware":
+        result = verify_hardware(workspace)
+    elif args.action == "generate-firmware":
+        result = generate_firmware(workspace, args.fw_compile)
     else:
         result = diagnose(workspace, full_config, discovery, state)
 
@@ -697,7 +812,7 @@ def main() -> None:
         save_project_config(str(workspace), used_backends)
 
     # 更新 workflow 自己的运行状态到 state.json，避免覆盖底层 skill 的 last_build/last_flash/last_debug/last_observe
-    if result.get("status") == "ok" and args.action in ("build", "build-flash", "build-debug", "observe"):
+    if result.get("status") == "ok" and args.action in ("build", "build-flash", "build-debug", "observe", "verify-hardware"):
         state_record = {
             "action": args.action,
             "timestamp": now_iso(),

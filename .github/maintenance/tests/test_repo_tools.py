@@ -11,6 +11,8 @@ if str(MAINTENANCE_DIR) not in sys.path:
 
 from package_release import build_archives, write_checksums  # noqa: E402
 from repo_checks import (  # noqa: E402
+    AGPL_ALLOWLIST,
+    check_agpl_isolation,
     check_i18n_entrypoints,
     check_skill_metadata,
     local_link_target,
@@ -286,6 +288,33 @@ class ReleasePackageTests(unittest.TestCase):
 
             with self.assertRaises(ValueError):
                 build_archives(root, root / "dist", "1.0.0")
+
+
+class AgplIsolationTests(unittest.TestCase):
+    def _write(self, root: Path, rel: str, body: str) -> None:
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+
+    def test_module_level_import_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._write(root, "a1-schematic/scripts/evil.py", "import altium_monkey\n")
+            errors = check_agpl_isolation(root)
+            self.assertTrue(any("module-level import" in e for e in errors))
+
+    def test_function_scope_import_in_allowlist_accepted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            allowlisted = next(iter(AGPL_ALLOWLIST))
+            self._write(root, allowlisted, "def parse():\n    import altium_monkey\n")
+            self.assertEqual(check_agpl_isolation(root), [])
+
+    def test_function_scope_import_outside_allowlist_accepted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._write(root, "other.py", "def f():\n    import altium_monkey\n")
+            self.assertEqual(check_agpl_isolation(root), [])
 
 
 if __name__ == "__main__":

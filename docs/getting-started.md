@@ -149,6 +149,8 @@ Skill 的 `description` 字段定义了触发关键词，AI 会自动识别意�
 | "看看串口输出" | `d1-serial` |
 | "单步调试一下" | `c2-openocd` 或 `c2-jlink` |
 | "看看寄存器" | `c2-openocd` 或 `c2-jlink` |
+| "帮我解析原理图 / 生成板级描述" | `w1-workflow`（verify-hardware） |
+| "根据原理图和需求生成工程" | `w1-workflow`（generate-firmware） |
 | "一键编译烧录调试" | `w1-workflow` |
 
 <br>
@@ -175,14 +177,19 @@ Skill 的 `description` 字段定义了触发关键词，AI 会自动识别意�
 
 ## 6. 完整闭环流程
 
-闭环覆盖 A–E 五个阶段：**C（构建烧录）和 D（调试观测）已实现**，A（硬件理解）、B（代码生成）、E（验证交付）规划中。各阶段职责见根 [README](../README.md) 的「阶段体系：A → E」。
+闭环覆盖 A–E 五个阶段：**A（硬件理解）、B（代码生成）、C（构建烧录）、D（调试观测）已实现**，E（验证交付）规划中。各阶段职责见根 [README](../README.md) 的「阶段体系：A → E」。
 
 ```text
-💬 需求沟通
+💬 需求沟通（.embedded-agent/requirements.md）
    │
    ▼
-✍️ B 代码生成（规划中，当前由 AI 对话完成）   ←── 出问题时回到这一步
-   │
+🔎 A 硬件理解   w1-workflow verify-hardware
+   │            原理图 → netlist → circuit_facts → board.yaml
+   │            （缺 chip_pins.json 时会拦截，指引先生成并人工核对）
+   ▼
+✍️ B 代码生成   w1-workflow generate-firmware [--compile]
+   │            board.yaml + 需求 → 四层架构工程骨架 + 驱动桩
+   │            --compile 时追加真实编译联调   ←── 出问题时回到这一步
    ▼
 🔨 C1 构建   c1-keil / c1-gcc / c1-eide / c1-aw313
    │
@@ -196,6 +203,13 @@ Skill 的 `description` 字段定义了触发关键词，AI 会自动识别意�
    │   调试异常 → 🤖 AI 读取调试信息 → 回到「代码生成」
    ▼
 ✅ E 验证交付（规划中）
+```
+
+A→B 的两条编排命令（也可按 skill 分步执行，见各 skill 的 SKILL.md）：
+
+```bash
+python w1-workflow/scripts/workflow_run.py verify-hardware  --workspace <工作区>
+python w1-workflow/scripts/workflow_run.py generate-firmware --workspace <工作区> --compile
 ```
 
 当调试发现问题时，AI 会自动形成 **读取错误 → 修改代码 → 重新编译 → 重新烧录 → 重新调试** 的闭环，无需人工干预。

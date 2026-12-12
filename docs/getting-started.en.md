@@ -149,6 +149,8 @@ The Skill's `description` field defines trigger keywords. The AI automatically r
 | "Check serial output" | `d1-serial` |
 | "Step through debugging" | `c2-openocd` or `c2-jlink` |
 | "Look at registers" | `c2-openocd` or `c2-jlink` |
+| "Parse the schematic / generate a board description" | `w1-workflow` (verify-hardware) |
+| "Generate a project from the schematic and requirements" | `w1-workflow` (generate-firmware) |
 | "One-click compile, flash, and debug" | `w1-workflow` |
 
 <br>
@@ -175,14 +177,19 @@ Each invocation result is automatically recorded in the `.embedded-agent/` folde
 
 ## 6. Complete Closed-Loop Workflow
 
-The loop spans phases A–E: **C (build & flash) and D (debug & observe) are implemented**; A (hardware), B (codegen), and E (verify & ship) are planned. Phase responsibilities are described in the root [README](../README.en.md) under "Phase Model: A → E".
+The loop spans phases A–E: **A (hardware), B (codegen), C (build & flash), and D (debug & observe) are implemented**; E (verify & ship) is planned. Phase responsibilities are described in the root [README](../README.en.md) under "Phase Model: A → E".
 
 ```text
-💬 Requirements
+💬 Requirements (.embedded-agent/requirements.md)
    │
    ▼
-✍️ B Codegen (planned; done in conversation today)   ←── loop back here on any failure
-   │
+🔎 A Hardware   w1-workflow verify-hardware
+   │            schematic → netlist → circuit_facts → board.yaml
+   │            (intercepts when chip_pins.json is missing and points to the generator)
+   ▼
+✍️ B Codegen    w1-workflow generate-firmware [--compile]
+   │            board.yaml + requirements → four-layer skeleton + driver stubs
+   │            --compile adds the real build   ←── loop back here on any failure
    ▼
 🔨 C1 Build   c1-keil / c1-gcc / c1-eide / c1-aw313
    │
@@ -196,6 +203,13 @@ The loop spans phases A–E: **C (build & flash) and D (debug & observe) are imp
    │   anomaly → 🤖 AI reads debug output → back to "Codegen"
    ▼
 ✅ E Verify & ship (planned)
+```
+
+The two orchestration commands for A→B (skills can also be run step by step; see each skill's SKILL.md):
+
+```bash
+python w1-workflow/scripts/workflow_run.py verify-hardware  --workspace <workspace>
+python w1-workflow/scripts/workflow_run.py generate-firmware --workspace <workspace> --compile
 ```
 
 When debugging reveals issues, the AI automatically forms a closed loop of **read error → modify code → recompile → reflash → redebug** without human intervention.

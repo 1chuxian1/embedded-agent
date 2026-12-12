@@ -5,7 +5,7 @@ description: >-
   后端、串联 .embedded-agent/state.json，并聚合底层 skill 的结果。
   当用户明确输入以下命令之一："一键构建烧录"、"自动诊断"、"串起 build -> flash -> debug -> observe" 或显式调用 /w1-workflow 时触发。
   首次接入新 MCU 工程时用于「初始化配置」「检查还缺什么环境参数」，build 前会自动做前置体检并给出待问清单。
-argument-hint: "[plan|build|build-flash|build-debug|observe|diagnose|init|preflight] ..."
+argument-hint: "[plan|build|build-flash|build-debug|observe|verify-hardware|generate-firmware [--compile]|diagnose|init|preflight] ..."
 ---
 
 # w1-workflow · 流程编排
@@ -36,6 +36,8 @@ python <skill-dir>/scripts/workflow_run.py build --json
 python <skill-dir>/scripts/workflow_run.py build-flash --json
 python <skill-dir>/scripts/workflow_run.py build-debug --json
 python <skill-dir>/scripts/workflow_run.py observe --json
+python <skill-dir>/scripts/workflow_run.py verify-hardware --json
+python <skill-dir>/scripts/workflow_run.py generate-firmware --json
 python <skill-dir>/scripts/workflow_run.py diagnose --json
 ```
 
@@ -44,7 +46,8 @@ python <skill-dir>/scripts/workflow_run.py diagnose --json
 **全量安装 skill 不等于知道本机环境**：安装包里只有脚本，工具链路径、芯片型号都在本机，且 `config.json` / `.embedded-agent/` 均不进版本库。因此 `build` / `build-flash` / `build-debug` 执行前会强制做一次只读前置体检（`workflow_preflight.py`）。
 
 - 检查项：工程能否唯一定位 → 构建/烧录/调试后端是否确定 → 工具 exe 能否解析且文件真实存在 → `device` / `chip` / `board` / `preset` / `config` 等必填参数是否齐全。
-- 按 action 分级：`build` 只查构建后端，`build-flash` 才查烧录后端，`build-debug` 才查调试后端。`plan` / `diagnose` / `observe` 是只读动作，不拦截。
+- 按 action 分级：`build` 只查构建后端，`build-flash` 才查烧录后端，`build-debug` 才查调试后端。`plan` / `diagnose` / `observe` / `verify-hardware` 是只读动作，不拦截。`generate-firmware` 串联 B 阶段（b1 骨架 → b2 驱动桩 → b3 校验），工程目录固定为 workspace 下的 `firmware/`；
+加 `--compile` 时 b3 会追加真实编译联调（需工具链与 HAL 就绪，未配置时该步优雅降级）。
 - 工具路径解析顺序：`skill/config.json` → 系统 `PATH` → 常见安装路径；疑似同名误命中（如 JDK 自带的 `JLink.exe`）只告警、不采信。
 - 缺项时**不启动编译**，返回 `status=error` + `error.code=config_required` + `details.missing[]`，每项含 `question`（要问开发者的话）、`target_file`（写到哪）、`reason`。补 `--no-preflight` 可跳过（老工程 / CI）。
 - `workflow_init.py` 复用同一份体检结果，只写入已可靠探明的项（工程路径、首选后端、通过校验的工具路径），**不覆盖已有值**；芯片型号等一律留空交给人确认。`--dry-run` 不落盘。

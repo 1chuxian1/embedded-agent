@@ -34,7 +34,7 @@ embedded-agent targets exactly that gap — letting AI drive those tools and cha
 | Phase | Status | Current gap |
 |:---:|---|---|
 | **A** Hardware | ⬜ Planned | Schematic parsing, pin conflict checks |
-| **B** Codegen | ⬜ Planned | Structured board input, driver templates, post-generation checks |
+| **B** Codegen | ✅ Implemented | b0–b3 pipeline shipped (standard / scaffold / drivers / validation) |
 | **C** Build & Flash | ✅ Implemented | — |
 | **D** Debug & Observe | ✅ Implemented | — |
 | **E** Verify & Ship | ⬜ Planned | Assertion set, regression flow, release action |
@@ -102,20 +102,20 @@ Jieli AW31X is the one exception: the toolchain, make wrapper, and flash keys ar
 Skills are organised around the full embedded development loop. **The letter is the phase, the number is the functional step inside it**; when a step has several tool implementations, they share the number and are picked one-of-N. The orchestration layer uses the `W` prefix and spans C / D.
 
 ```text
-A   Hardware      schematic / netlist → board description              planned
-B   Codegen       board description + requirements → buildable project planned
+A   Hardware      schematic / netlist → board description              a1 → a5 chain
+B   Codegen       board description + requirements → buildable project b0 → b3 pipeline
 C1  Build         c1-keil / c1-gcc / c1-eide / c1-aw313               pick one
 C2  Flash         c2-jlink / c2-openocd / c2-probe-rs / c2-jieli-isd  pick one
 D1  Observe       d1-serial / d1-can / d1-net                         listen to the device
 D2  Interact      d2-ssh / d2-terminal                                log in and drive it
 E   Verify/Ship   unit tests / HIL regression / archive / release      planned
-W1  Orchestrate   w1-workflow                                         chains C / D
+W1  Orchestrate   w1-workflow                                         chains A / B / C / D
 ```
 
 | Phase | Goal | Output | Status |
 |:---:|---|---|:---:|
-| **A** Hardware | Read the schematic: parts, pin muxing, power and reset sequencing | Board description (pins / peripherals / clocks) | ⬜ Planned |
-| **B** Codegen | Generate project skeleton, drivers, and app logic from the board description | Compilable project | ⬜ Planned |
+| **A** Hardware | Read the schematic: parts, pin muxing, power and reset sequencing | Board description (pins / peripherals / clocks) | ✅ Implemented |
+| **B** Codegen | Generate project skeleton, drivers, and app logic from the board description | Compilable project | ✅ Implemented |
 | **C** Build & Flash | Compile, link, produce an image, write it to the device | Firmware image + flash result | ✅ Implemented |
 | **D** Debug & Observe | Explain device behaviour: probe debug, serial logs, bus traffic, packet capture, remote access | Root cause or verification result | ✅ Implemented |
 | **E** Verify & Ship | Host-side unit tests, hardware-in-the-loop regression, archiving and release | Shippable firmware + report | ⬜ Planned |
@@ -124,9 +124,9 @@ Directory naming, `SKILL.md` conventions, and CI checks are described in the [Sk
 
 ---
 
-## Phase A · Hardware Understanding (Planned)
+## Phase A · Hardware Understanding
 
-**Goal**: let AI understand the board before touching code — extract board-level facts from schematics, netlists, pin tables, and datasheets, producing the "board description" that both code generation and debugging depend on.
+**Goal**: let AI understand the board before touching code — extract board-level facts from schematics, netlists and pin tables, producing the "board description" that both code generation and debugging depend on.
 
 **Expected output**:
 
@@ -137,32 +137,54 @@ Directory naming, `SKILL.md` conventions, and CI checks are described in the [Sk
 | Power & reset | Supply domains, power sequencing, reset sources, boot modes |
 | Clock tree | Crystal frequency, PLL configuration, bus clocks |
 
-**Planned skills** (names reserved, not implemented): `a1-schematic` (schematic / netlist parsing), `a2-pinmap` (pin mux verification), `a3-power` (power and reset sequencing).
+**Phase A skills** (a1 → a5 chained, outputs converge into `board.yaml`):
 
-**What works today**: every skill in this repo starts from an existing project. Board information currently has to be supplied to AI as documents or in conversation; AI can write it into project comments or `.embedded-agent/config.json`, but there is no structured extraction or conflict checking.
+| Step | Skill | Responsibility | Output |
+|:---:|---|---|---|
+| A1 | **a1-schematic** | Schematic / netlist parsing (Altium / KiCad / PDF) | `.embedded-agent/schematic/netlist.json` |
+| A2 | **a2-circuit** | Coverage gate, circuit-invariant checks, pin role inference (electrical topology first) + open questions | `.embedded-agent/schematic/circuit_facts.json`, `open_questions.json` |
+| A3 | **a3-pinmap** | Pin mapping, assembles `board.yaml` | `pins` section of `.embedded-agent/board.yaml` |
+| A4 | **a4-power** | Power rails and reset sources | `power` section of `.embedded-agent/board.yaml` |
+| A5 | **a5-clock** | Clock tree (HSE / LSE) | `clock` section of `.embedded-agent/board.yaml` |
 
-> Status: ⬜ Planned. To contribute, add an `a*` directory following the conventions in the [Skill Template Reference](docs/skill-template-reference.md).
+**Input formats**: Altium `.SchDoc`/`.PrjPcb`, KiCad `.kicad_sch`, PDF schematics. Altium parsing uses the optional `altium-monkey` (AGPL-3.0, not redistributed); KiCad parsing is pure standard library; PDF parsing is text-layer inference.
+
+**Chip pin definition**: A2 reads the hand-maintained `.embedded-agent/schematic/chip_pins.json` for the coverage gate and conflict checks; inference rules live in `a2-circuit/rules.json` and can be adapted to a board's naming conventions.
+
+> Status: ✅ Implemented (a1–a5). `board.yaml` is the phase A aggregate, located at `.embedded-agent/board.yaml`.
 
 ---
 
-## Phase B · Code Generation (Planned)
+## Phase B · Code Generation
 
 **Goal**: turn "board description + requirements" into a compilable project, instead of having AI guess register addresses and clock settings from scratch.
 
-**Expected output**:
+**Skills**:
 
-| Output | Content |
-|---|---|
-| Project skeleton | Startup file, linker script, clock init, interrupt vectors |
-| Peripheral drivers | GPIO / UART / SPI / I2C / ADC / PWM generated on demand |
-| Application logic | State machines, protocol integration, task partitioning |
-| Generate-and-check | Generated code automatically goes through Phase C build, errors fed back |
+| Stage | Skill | Role | Output |
+|:---:|---|---|---|
+| B0 | **b0-standard** | Architecture & coding standard (knowledge-only, **lifecycle-wide**) | Four-layer boundaries, five coding principles, pitfall list, naming, scheduling tier decision |
+| B1 | **b1-scaffold** | Project skeleton | Four-layer directories, `board_config.h` (sole hardware-constant outlet), empty scheduler, `ARCHITECTURE.md`, CMakeLists |
+| B2 | **b2-driver** | Peripheral driver stubs | `if/<device>_if.h` + `bsp/bsp_<device>.c/.h` pairs per role (uart/spi/i2c/can/adc/pwm) |
+| B3 | **b3-validate** | Generate-then-verify | Six lint rules (layer violation / interface purity / BSP boundary / IRQ blacklist / magic numbers / include cycles) + optional c1-gcc build integration |
 
-**Planned skills** (names reserved, not implemented): `b1-scaffold` (project skeleton), `b2-driver` (peripheral driver generation), `b3-validate` (post-generation static checks and build integration).
+**Orchestration**: `w1-workflow generate-firmware` chains b1→b2→b3 in one command (fails early with a pointer to verify-hardware when `circuit_facts.json` is missing); add `--compile` to let b3 also run the real build.
 
-**What works today**: AI can already write code, and with Phase C build feedback it forms a "write → build → fix" loop; what's missing is structured board input, reusable driver templates, and consistency checks on generated output.
+**Generate-and-check by construction**: b1/b2 output follows b0-standard — four-layer
+architecture (bsp/if/app/scheduler), hardware constants only via `board_config.h`,
+interrupts only posting events; b3 re-checks with machine lint. Business logic is left
+for AI conversation (also bound by b0; run the
+[review checklist](b0-standard/references/review-checklist.md) before landing).
 
-> Status: ⬜ Planned. In current practice, Phase B is done directly in conversation, with Phase C providing build verification.
+**First-batch scope**: STM32 (F1/F103 + HAL). The HAL library is copyright ST and never
+bundled — users provide it (see `hal/README.md` in the generated project). Build
+integration needs arm-none-eabi-gcc + CMake + Ninja; with STM32CubeIDE installed, all
+three live under its `plugins/` directory — put the paths into the c1-gcc config
+(`toolchain_path` accepts multiple dirs separated by `;`, `env` can pass through
+`STM32HAL_DIR`). The real build integration has been verified in practice.
+
+> Status: ✅ Implemented. Delivery boundary: "buildable skeleton + driver stubs + empty
+> scheduler"; business logic and the RTOS tier are done in conversation as needed.
 
 ---
 
@@ -284,18 +306,27 @@ Phase D currently covers **observation channels**: `d1-*` passive (serial / CAN 
 
 ---
 
-## W1 · Orchestration (spans C / D, Implemented)
+## W1 · Orchestration (spans A / B / C / D, Implemented)
 
 | Skill | What It Does | Main Subcommands |
 |:---:|---|---|
-| **w1-workflow** | Auto-detect project → Select toolchain → Orchestrate full flow | `init` `preflight` `plan` `build` `build-flash` `build-debug` `observe` `diagnose` |
+| **w1-workflow** | Auto-detect project → Select toolchain → Orchestrate full flow | `init` `preflight` `plan` `build` `build-flash` `build-debug` `observe` `verify-hardware` `generate-firmware` `diagnose` |
 
 - **Discovery and selection**: scans the workspace for Keil / GCC / EIDE / Jieli Makefile projects, choosing build and flash backends from config or a single candidate; multiple candidates return a list instead of guessing.
+- **A / B chain orchestration**: `verify-hardware` chains a1→a5 to produce `board.yaml`; `generate-firmware` chains b1→b2→b3 to generate the project (`--compile` adds the real build), intercepting early with guidance when a prerequisite artifact is missing.
 - **Chaining**: passes artifact paths through `.embedded-agent/state.json` between build, flash, debug, and observe, avoiding repeated parsing.
 - **First project setup**: `preflight` performs a read-only check (what's missing, which file to write), `init` generates the config skeleton; `build` runs the check first and refuses to compile when config is incomplete.
 - **Aggregation**: collects the JSON results of underlying skills into a per-stage conclusion and reports which stage failed.
 
 AW313 example: `workflow_run.py build-flash --build-backend c1-aw313 --flash-backend c2-jieli-isd`.
+
+A→B→C end-to-end example (schematic to firmware, verified in practice):
+
+```bash
+python workflow_run.py verify-hardware   --workspace <workspace>   # a1→a5, produces board.yaml
+python workflow_run.py generate-firmware --workspace <workspace> --compile   # b1→b3 + real build
+python workflow_run.py build             --workspace <workspace>   # c1 build (size analysis: c1-gcc)
+```
 
 ---
 
@@ -340,8 +371,11 @@ The skills themselves are plain Python scripts — the tools below are what actu
 
 | Phase | Skill | Install | Notes |
 |:---:|---|---|---|
+| A1 | **a1-schematic** | Altium input: `altium-monkey` (AGPL-3.0) · PDF input: `pdfplumber` | Optional; only that format is disabled without it. KiCad input needs nothing |
+| A2–A5 | **a2-circuit** / **a3-pinmap** / **a4-power** / **a5-clock** | None (pure standard library) | `chip_pins.json` is hand-maintained |
+| B0–B3 | **b0-standard** / **b1-scaffold** / **b2-driver** / **b3-validate** | lint: none (pure standard library) · build integration: arm-none-eabi-gcc + cmake + ninja + STM32CubeF1 | Toolchain and HAL are user-supplied; with STM32CubeIDE installed, all three live under its `plugins/` directory. Put paths in `.embedded-agent/config.json` under `c1-gcc` (`cmake_exe` / `toolchain_path`) plus env var `STM32HAL_DIR`; `--compile` degrades gracefully when unset |
 | C1 | **c1-keil** | Keil MDK (`UV4.exe`) | Put the path in `c1-keil/config.json` as `uv4_exe`, or make sure it is on PATH |
-| C1 | **c1-gcc** | CMake · Ninja/Make · ARM GNU Toolchain (`arm-none-eabi-`) | Driven by `CMakePresets.json` |
+| C1 | **c1-gcc** | CMake · Ninja/Make · ARM GNU Toolchain (`arm-none-eabi-`) | Driven by `CMakePresets.json`; `config.json` accepts `toolchain_path` (multiple dirs via `;`) and an `env` passthrough, so PATH changes are not required |
 | C1 | **c1-eide** | The EIDE extension plus whichever compiler it is configured with | Uses `unify_builder.exe` |
 | C1 | **c1-aw313** | Jieli pi32 toolchain (`C:/JL/pi32/bin`: clang + `q32s-lto-wrapper`) and the SDK's own `tools/utils` (`make.exe` / `true.exe` / `fixbat.exe`) | Ships with the Jieli SDK; works even when not on PATH — the script injects it |
 | C2 | **c2-jlink** | SEGGER J-Link Software · `arm-none-eabi-gdb` | On Windows, prefer an absolute path for `JLink.exe`: the name on PATH may resolve to the JDK tool of the same name |
@@ -355,7 +389,7 @@ The skills themselves are plain Python scripts — the tools below are what actu
 | D2 | **d2-terminal** | pyserial for the serial backend · OpenSSH client for the SSH backend | |
 | W1 | **w1-workflow** | No dependencies of its own; drives the skills above | Orchestration only |
 
-> **Python**: 3.10+. Skill scripts use the standard library only — apart from CAN, serial, and terminal's serial backend, no `pip install` is needed. This repository's test suite passes on Python 3.13.
+> **Python**: 3.10+. Skill scripts use the standard library only — apart from CAN, serial, terminal's serial backend, and A1's optional format dependencies, no `pip install` is needed. This repository's test suite passes on Python 3.13.
 
 > **Minimum set**: for "build → flash → read logs", one chain is enough. For STM32-class parts use Keil or CMake with J-Link/OpenOCD, then add `pyserial`; for Jieli AW31N / AW313N the SDK's bundled toolchain is all you need.
 
@@ -408,17 +442,26 @@ All scripts return a unified JSON structure that AI parses directly for status, 
 
 | Phase | Status | Notes |
 |:---:|:---:|---|
-| A Hardware | ⬜ Planned | No skill directory |
-| B Codegen | ⬜ Planned | No skill directory |
+| A Hardware | ✅ Implemented | a1–a5 full chain (unit tests + end-to-end verified) |
+| B Codegen | ✅ Implemented | b0–b3 pipeline (unit + end-to-end + real-toolchain build integration verified) |
 | C Build & Flash | ✅ Implemented | `c1-eide` pending test; `c2-jieli-isd` pending hardware test |
 | D Debug & Observe | ✅ Implemented | `d1-can` pending test; `d2-terminal` pending hardware test |
 | E Verify & Ship | ⬜ Planned | No skill directory |
-| W1 Orchestration | ✅ Implemented | All C / D backends wired in |
+| W1 Orchestration | ✅ Implemented | A / B chains (verify-hardware / generate-firmware) and all C / D backends wired in |
 
 **By skill:**
 
 | Phase | Skill | Status |
 |:---:|:---:|:---:|
+| A1 | **a1-schematic** | ✅ Tested (KiCad/unit tests; Altium pending real schematic; PDF pending manual-review loop) |
+| A2 | **a2-circuit** | ✅ Tested |
+| A3 | **a3-pinmap** | ✅ Tested |
+| A4 | **a4-power** | ✅ Tested |
+| A5 | **a5-clock** | ✅ Tested |
+| B0 | **b0-standard** | ✅ Tested (knowledge-only skill; standard text + source statement) |
+| B1 | **b1-scaffold** | ✅ Tested (unit tests + full-pipeline e2e) |
+| B2 | **b2-driver** | ✅ Tested (unit tests + full-pipeline e2e) |
+| B3 | **b3-validate** | ✅ Tested (lint unit tests + real-toolchain build integration verified) |
 | C1 | **c1-keil** | ✅ Tested |
 | C1 | **c1-gcc** | ✅ Tested |
 | C1 | **c1-eide** | 🔧 Pending test |

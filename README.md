@@ -102,20 +102,20 @@ npx skills add https://github.com/1chuxian1/embedded-agent -g -y
 这个仓库按嵌入式开发的完整闭环组织 skill。**字母是阶段，数字是阶段内的功能动作**；同一个动作有多种工具实现时，共享编号、并列可选。编排层用 `W` 前缀，横跨 C / D。
 
 ```text
-A   硬件理解   读原理图 / 网表 → 板级描述                    规划中
-B   代码生成   板级描述 + 需求 → 可编译工程                   规划中
+A   硬件理解   读原理图 / 网表 → 板级描述                    a1 → a5 串联
+B   代码生成   板级描述 + 需求 → 可编译工程                   b0 → b3 串联
 C1  构建       c1-keil / c1-gcc / c1-eide / c1-aw313        四选一
 C2  烧录       c2-jlink / c2-openocd / c2-probe-rs / c2-jieli-isd   四选一
 D1  被动观测   d1-serial / d1-can / d1-net                  听设备在说什么
 D2  交互访问   d2-ssh / d2-terminal                         连进去操作
 E   验证交付   单测 / HIL 回归 / 归档 / 发布                 规划中
-W1  编排       w1-workflow                                  串联 C / D
+W1  编排       w1-workflow                                  串联 A / B / C / D
 ```
 
 | 阶段 | 目标 | 产出 | 状态 |
 |:---:|---|---|:---:|
-| **A** 硬件理解 | 读原理图，识别器件、引脚复用、电源与复位时序 | 板级描述（引脚 / 外设 / 时钟） | ⬜ 待实现 |
-| **B** 代码生成 | 依据板级描述与需求生成工程骨架、外设驱动、业务逻辑 | 可编译的工程 | ⬜ 待实现 |
+| **A** 硬件理解 | 读原理图，识别器件、引脚复用、电源与复位时序 | 板级描述（引脚 / 外设 / 时钟） | ✅ 已实现 |
+| **B** 代码生成 | 依据板级描述与需求生成工程骨架、外设驱动、业务逻辑 | 可编译的工程 | ✅ 已实现 |
 | **C** 构建烧录 | 编译、链接、产出镜像、烧进设备 | 固件镜像 + 烧录结果 | ✅ 已实现 |
 | **D** 调试与观测 | 定位设备行为：探针调试、串口日志、总线报文、抓包、远程现场 | 缺陷定位或验证结论 | ✅ 已实现 |
 | **E** 验证交付 | 主机侧单测、硬件在环回归、版本归档与发布 | 可交付固件与报告 | ⬜ 待实现 |
@@ -124,9 +124,9 @@ W1  编排       w1-workflow                                  串联 C / D
 
 ---
 
-## A 阶段 · 硬件理解（待实现）
+## A 阶段 · 硬件理解
 
-**目标**：让 AI 先读懂板子再动代码——从原理图、网表、引脚表和器件手册中提取板级事实，形成后续代码生成和调试都依赖的"板级描述"。
+**目标**：让 AI 先读懂板子再动代码——从原理图、网表、引脚表中提取板级事实，形成后续代码生成和调试都依赖的"板级描述"。
 
 **预期产出**：
 
@@ -137,32 +137,49 @@ W1  编排       w1-workflow                                  串联 C / D
 | 电源与复位 | 供电域、上电时序、复位源、启动模式 |
 | 时钟树 | 晶振频率、PLL 配置、各总线时钟 |
 
-**计划中的 skill**（命名预留，尚未实现）：`a1-schematic`（原理图 / 网表解析）、`a2-pinmap`（引脚复用核对）、`a3-power`（电源与复位时序）。
+**A 阶段 skill**（a1 → a5 串联，产物逐层收敛到 `board.yaml`）：
 
-**现在能做到什么**：本仓库所有 skill 都从"已有工程"开始。板级信息目前需要你以文档或口头方式提供给 AI，AI 会把它写进工程注释或 `.embedded-agent/config.json`，但没有结构化提取和冲突校验。
+| 编号 | Skill | 职责 | 产物 |
+|:---:|---|---|---|
+| A1 | **a1-schematic** | 原理图 / 网表解析（Altium / KiCad / PDF 三格式） | `.embedded-agent/schematic/netlist.json` |
+| A2 | **a2-circuit** | 覆盖门禁、电路不变量校验、引脚角色推断（电气拓扑优先）+ 待确认清单 | `.embedded-agent/schematic/circuit_facts.json`、`open_questions.json` |
+| A3 | **a3-pinmap** | 引脚映射，汇总 `board.yaml` | `.embedded-agent/board.yaml` 的 `pins` 段 |
+| A4 | **a4-power** | 电源轨与复位源 | `.embedded-agent/board.yaml` 的 `power` 段 |
+| A5 | **a5-clock** | 时钟树（HSE / LSE） | `.embedded-agent/board.yaml` 的 `clock` 段 |
 
-> 状态：⬜ 待实现。若要参与，按 [Skill 模板参考](docs/skill-template-reference.md) 的约定新增 `a*` 目录即可，编号规则见上。
+**输入格式**：Altium `.SchDoc`/`.PrjPcb`、KiCad `.kicad_sch`、PDF 原理图。Altium 解析经可选的 `altium-monkey`（AGPL-3.0，不随仓库分发）；KiCad 为纯标准库解析；PDF 为文字层推断式提取。
+
+**芯片引脚定义**：A2 读取手动维护的 `.embedded-agent/schematic/chip_pins.json`，用于覆盖门禁与冲突核对；推断规则外置在 `a2-circuit/rules.json`，可按板子命名习惯修改。
+
+> 状态：✅ 已实现（a1–a5）。`board.yaml` 为 A 阶段的汇总产物，位于 `.embedded-agent/board.yaml`。
 
 ---
 
-## B 阶段 · 代码生成（待实现）
+## B 阶段 · 代码生成
 
 **目标**：把"板级描述 + 需求"变成可编译工程，而不是让 AI 从零猜寄存器地址和时钟配置。
 
-**预期产出**：
+**skill 列表**：
 
-| 产出 | 内容 |
-|---|---|
-| 工程骨架 | 启动文件、链接脚本、时钟初始化、中断向量 |
-| 外设驱动 | GPIO / UART / SPI / I2C / ADC / PWM 等按需生成 |
-| 业务逻辑 | 状态机、协议栈接入、任务划分 |
-| 生成即校验 | 生成后自动走 C 阶段编译，把错误回灌给代码生成 |
+| 阶段 | Skill | 职责 | 产物 |
+|:---:|---|---|---|
+| B0 | **b0-standard** | 架构与编码规范（知识型，**贯穿整个编码生命周期**） | 四层架构边界、五条编码原则、禁忌清单、命名约定、调度档位决策 |
+| B1 | **b1-scaffold** | 工程骨架生成 | 四层目录、`board_config.h`（硬件常量唯一出口）、空调度、`ARCHITECTURE.md`、CMakeLists |
+| B2 | **b2-driver** | 外设驱动桩生成 | 按角色生成 `if/<设备>_if.h` + `bsp/bsp_<设备>.c/.h` 驱动对（uart/spi/i2c/can/adc/pwm） |
+| B3 | **b3-validate** | 生成即校验 | 六条架构 lint（分层越界/接口纯净/驱动边界/中断黑名单/魔法数字/include 环）+ 可选 c1-gcc 编译联调 |
 
-**计划中的 skill**（命名预留，尚未实现）：`b1-scaffold`（工程骨架）、`b2-driver`（外设驱动生成）、`b3-validate`（生成后静态检查与编译联调）。
+**编排**：`w1-workflow generate-firmware` 一条命令串联 b1→b2→b3（缺 circuit_facts.json 时提前拦截并指向 verify-hardware）；加 `--compile` 则 b3 追加真实编译联调。
 
-**现在能做到什么**：AI 本身就能写代码，配合 C 阶段的编译反馈已经能形成"写 → 编 → 改"的闭环；缺的是结构化的板级输入、可复用的驱动模板，以及生成结果的一致性检查。
+**生成即合规**：b1/b2 产出的代码遵循 b0-standard——四层架构（bsp/if/app/scheduler）、
+硬件常量只走 `board_config.h`、中断只投递事件；b3 用机器 lint 复查，业务逻辑留给
+AI 对话生成（同样受 b0 约束，落盘前过 [review-checklist](b0-standard/references/review-checklist.md)）。
 
-> 状态：⬜ 待实现。当前实践中，B 阶段由 AI 对话直接完成，C 阶段提供编译验证。
+**首批范围**：STM32（F1/F103 + HAL）。HAL 库版权归 ST，不随仓库分发，用户自备
+（生成目录内 `hal/README.md` 有指引）。编译联调需 arm-none-eabi-gcc + CMake + Ninja；
+装了 STM32CubeIDE 的话三者都在其安装目录的 `plugins/` 下，路径写进 c1-gcc 配置即可
+（`toolchain_path` 支持 `;` 分隔多目录，`env` 可透传 `STM32HAL_DIR`），真实编译联调已实测。
+
+> 状态：✅ 已实现。交付边界为"骨架可编译 + 驱动桩 + 空调度"，业务逻辑实现与 RTOS 档位按需在对话中完成。
 
 ---
 
@@ -284,18 +301,27 @@ D 阶段目前覆盖的是**观测通道**：`d1-*` 被动接收（串口 / CAN 
 
 ---
 
-## W1 · 流程编排（横跨 C / D，已实现）
+## W1 · 流程编排（横跨 A / B / C / D，已实现）
 
 | Skill | 能做什么 | 主要子命令 |
 |:---:|---|---|
-| **w1-workflow** | 自动识别工程 → 选择工具链 → 串联全流程 | `init` `preflight` `plan` `build` `build-flash` `build-debug` `observe` `diagnose` |
+| **w1-workflow** | 自动识别工程 → 选择工具链 → 串联全流程 | `init` `preflight` `plan` `build` `build-flash` `build-debug` `observe` `verify-hardware` `generate-firmware` `diagnose` |
 
 - **发现与选择**：扫描 workspace 中的 Keil / GCC / EIDE / 杰理 Makefile 工程，按配置或唯一候选选择构建与烧录后端；多候选时只返回列表，不自动猜测。
+- **A / B 链编排**：`verify-hardware` 串联 a1→a5 产出 `board.yaml`；`generate-firmware` 串联 b1→b2→b3 生成工程（`--compile` 时追加真实编译联调），缺前置产物时提前拦截并指引。
 - **串联**：通过 `.embedded-agent/state.json` 在构建、烧录、调试、观测之间传递产物路径，不重复解析中间结果。
 - **首次接入**：`preflight` 做只读体检（缺什么、该写哪个文件），`init` 生成配置骨架；`build` 前自动体检，缺配置时不启动编译。
 - **聚合**：把底层 skill 的 JSON 结果收拢成一份阶段性结论，失败时指出断在哪个阶段。
 
 AW313 组合示例：`workflow_run.py build-flash --build-backend c1-aw313 --flash-backend c2-jieli-isd`。
+
+A→B→C 全链示例（原理图到固件，已实测）：
+
+```bash
+python workflow_run.py verify-hardware   --workspace <工作区>   # a1→a5，产出 board.yaml
+python workflow_run.py generate-firmware --workspace <工作区> --compile   # b1→b3 + 真实编译
+python workflow_run.py build             --workspace <工作区>   # c1 构建（size 分析见 c1-gcc）
+```
 
 ---
 
@@ -337,8 +363,11 @@ Skill 本身只是 Python 脚本，真正干活的是下面这些外部工具。
 
 | 阶段 | Skill | 需要安装 | 备注 |
 |:---:|---|---|---|
+| A1 | **a1-schematic** | Altium 输入：`altium-monkey`（AGPL-3.0）· PDF 输入：`pdfplumber` | 可选依赖，不装只用不了对应格式；KiCad 输入零依赖 |
+| A2–A5 | **a2-circuit** / **a3-pinmap** / **a4-power** / **a5-clock** | 无（纯标准库） | `chip_pins.json` 由用户手动维护 |
+| B0–B3 | **b0-standard** / **b1-scaffold** / **b2-driver** / **b3-validate** | lint 无（纯标准库）· 编译联调：arm-none-eabi-gcc + cmake + ninja + STM32CubeF1 | 工具链与 HAL 用户自备；装了 STM32CubeIDE 的话三者都在其安装目录的 `plugins/` 下。路径写进 `.embedded-agent/config.json` 的 `c1-gcc`（`cmake_exe` / `toolchain_path`）+ 环境变量 `STM32HAL_DIR`；未配置时 `--compile` 优雅跳过 |
 | C1 | **c1-keil** | Keil MDK（`UV4.exe`） | 路径写 `c1-keil/config.json` 的 `uv4_exe`，或保证在 PATH |
-| C1 | **c1-gcc** | CMake · Ninja/Make · ARM GNU Toolchain（`arm-none-eabi-`） | 以 `CMakePresets.json` 驱动 |
+| C1 | **c1-gcc** | CMake · Ninja/Make · ARM GNU Toolchain（`arm-none-eabi-`） | 以 `CMakePresets.json` 驱动；`config.json` 支持 `toolchain_path`（`;` 分隔多目录）与 `env` 透传，不在 PATH 也能用 |
 | C1 | **c1-eide** | EIDE 扩展及其中选定的编译器 | 走 `unify_builder.exe` |
 | C1 | **c1-aw313** | 杰理 pi32 工具链（`C:/JL/pi32/bin`：clang + `q32s-lto-wrapper`）+ SDK 自带 `tools/utils`（`make.exe` / `true.exe` / `fixbat.exe`） | 工具链随杰理 SDK 提供；不在 PATH 也能用，脚本自行注入 |
 | C2 | **c2-jlink** | SEGGER J-Link Software · `arm-none-eabi-gdb` | Windows 上 `JLink.exe` 建议写绝对路径：PATH 里可能命中的是 JDK 的同名工具 |
@@ -352,7 +381,7 @@ Skill 本身只是 Python 脚本，真正干活的是下面这些外部工具。
 | D2 | **d2-terminal** | pyserial（串口后端）· OpenSSH 客户端（SSH 后端） | |
 | W1 | **w1-workflow** | 无独立依赖，调用上表各 skill | 只负责编排 |
 
-> **Python**：3.10+。skill 脚本只用标准库，除 CAN、串口、terminal 的串口后端外无需 `pip install`；本仓库单测在 Python 3.13 上全量通过。
+> **Python**：3.10+。skill 脚本只用标准库，除 CAN、串口、terminal 的串口后端与 A1 的可选格式依赖外无需 `pip install`；本仓库单测在 Python 3.13 上全量通过。
 
 > **最小集合**：只做「编译 → 烧录 → 看日志」时，装一条链就行。STM32 这类用 Keil 或 CMake + J-Link/OpenOCD，再补 `pyserial`；杰理 AW31N / AW313N 只需官方 SDK 自带的工具链，不用额外装任何东西。
 
@@ -405,17 +434,26 @@ Skill 本身只是 Python 脚本，真正干活的是下面这些外部工具。
 
 | 阶段 | 状态 | 说明 |
 |:---:|:---:|---|
-| A 硬件理解 | ⬜ 待实现 | 无 skill 目录 |
-| B 代码生成 | ⬜ 待实现 | 无 skill 目录 |
+| A 硬件理解 | ✅ 已实现 | a1–a5 全链路（单测 + 端到端验证） |
+| B 代码生成 | ✅ 已实现 | b0–b3 全链路（单测 + 端到端 + 真实工具链编译联调实测） |
 | C 构建与烧录 | ✅ 已实现 | `c1-eide` 待测试；`c2-jieli-isd` 待硬件验证 |
 | D 调试与观测 | ✅ 已实现 | `d1-can` 待测试；`d2-terminal` 待硬件验证 |
 | E 验证交付 | ⬜ 待实现 | 无 skill 目录 |
-| W1 编排 | ✅ 已实现 | 已接入 C / D 全部后端 |
+| W1 编排 | ✅ 已实现 | 已接入 A / B（verify-hardware / generate-firmware）与 C / D 全部后端 |
 
 **按 skill：**
 
 | 阶段 | Skill | 状态 |
 |:---:|:---:|:---:|
+| A1 | **a1-schematic** | ✅ 已完成测试（KiCad/单测；Altium 待真机原理图验证；PDF 待人工核对闭环） |
+| A2 | **a2-circuit** | ✅ 已完成测试 |
+| A3 | **a3-pinmap** | ✅ 已完成测试 |
+| A4 | **a4-power** | ✅ 已完成测试 |
+| A5 | **a5-clock** | ✅ 已完成测试 |
+| B0 | **b0-standard** | ✅ 已完成测试（知识型 skill，规范文本 + 来源声明） |
+| B1 | **b1-scaffold** | ✅ 已完成测试（单测 + 全链路端到端） |
+| B2 | **b2-driver** | ✅ 已完成测试（单测 + 全链路端到端） |
+| B3 | **b3-validate** | ✅ 已完成测试（lint 单测 + 真实工具链编译联调实测） |
 | C1 | **c1-keil** | ✅ 已完成测试 |
 | C1 | **c1-gcc** | ✅ 已完成测试 |
 | C1 | **c1-eide** | 🔧 待测试 |

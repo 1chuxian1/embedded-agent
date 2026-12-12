@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -11,14 +12,25 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from gcc_runtime import hidden_subprocess_kwargs
+from gcc_runtime import hidden_subprocess_kwargs, load_local_config, load_project_config, workspace_root
 
 
 def _find_size_tool(toolchain_prefix: str, toolchain_path: str) -> str:
-    """拼接 size 工具的完整路径"""
+    """拼接 size 工具的完整路径。
+
+    toolchain_path 支持用 os.pathsep 分隔多个目录，按顺序找到第一个含该工具的目录。
+    """
     tool_name = f"{toolchain_prefix}size"
     if toolchain_path:
-        return str(Path(toolchain_path) / tool_name)
+        for part in str(toolchain_path).split(os.pathsep):
+            part = part.strip()
+            if not part:
+                continue
+            candidate = Path(part).expanduser() / tool_name
+            if candidate.is_file() or (candidate.parent / f"{tool_name}.exe").is_file():
+                return str(candidate)
+        first = str(toolchain_path).split(os.pathsep)[0].strip()
+        return str(Path(first).expanduser() / tool_name)
     return tool_name
 
 
@@ -193,31 +205,47 @@ def output_json(data: dict):
     print(json.dumps(data, ensure_ascii=False, indent=2))
 
 
+def _resolve_toolchain(cli_prefix: str | None, cli_path: str, workspace: str | None) -> tuple[str, str]:
+    """工具链参数解析：CLI 显式值 > 工程级配置 > 环境级配置 > 默认。
+
+    与 gcc_build 的参数来源保持一致，正式流程中 build 完直接跑 size 无需重复传路径。
+    """
+    local_config = load_local_config(__file__)
+    project_config = load_project_config(workspace) if workspace else {}
+    prefix = cli_prefix or project_config.get("toolchain_prefix") or local_config.get("toolchain_prefix") or "arm-none-eabi-"
+    path = cli_path or project_config.get("toolchain_path") or local_config.get("toolchain_path") or ""
+    return prefix, str(path)
+
+
 def main():
     parser = argparse.ArgumentParser(description="GCC 嵌入式 ELF 大小分析")
     sub = parser.add_subparsers(dest="command")
 
     analyze_p = sub.add_parser("analyze", help="分析 ELF 大小")
     analyze_p.add_argument("--elf", required=True, help="ELF 文件路径")
-    analyze_p.add_argument("--toolchain-prefix", default="arm-none-eabi-")
+    analyze_p.add_argument("--toolchain-prefix", default=None)
     analyze_p.add_argument("--toolchain-path", default="")
     analyze_p.add_argument("--linker-script", default="", help="链接脚本路径")
+    analyze_p.add_argument("--workspace", default=None, help="workspace 根目录，用于读取 c1-gcc 配置")
     analyze_p.add_argument("--json", action="store_true", dest="as_json")
 
     compare_p = sub.add_parser("compare", help="对比两个 ELF 大小")
     compare_p.add_argument("--elf", required=True, help="基准 ELF")
     compare_p.add_argument("--compare", required=True, help="对比 ELF")
-    compare_p.add_argument("--toolchain-prefix", default="arm-none-eabi-")
+    compare_p.add_argument("--toolchain-prefix", default=None)
     compare_p.add_argument("--toolchain-path", default="")
+    compare_p.add_argument("--workspace", default=None, help="workspace 根目录，用于读取 c1-gcc 配置")
     compare_p.add_argument("--json", action="store_true", dest="as_json")
 
     args = parser.parse_args()
+    prefix, toolchain_path = _resolve_toolchain(
+        getattr(args, "toolchain_prefix", None), getattr(args, "toolchain_path", ""), args.workspace)
 
     if args.command == "analyze":
         result = analyze(
             elf=args.elf,
-            toolchain_prefix=args.toolchain_prefix,
-            toolchain_path=args.toolchain_path,
+            toolchain_prefix=prefix,
+            toolchain_path=toolchain_path,
             linker_script=args.linker_script,
         )
         if args.as_json:
@@ -242,8 +270,8 @@ def main():
     elif args.command == "compare":
         result = compare(
             elf1=args.elf, elf2=args.compare,
-            toolchain_prefix=args.toolchain_prefix,
-            toolchain_path=args.toolchain_path,
+            toolchain_prefix=prefix,
+            toolchain_path=toolchain_path,
         )
         if args.as_json:
             output_json(result)

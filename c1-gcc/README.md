@@ -38,9 +38,10 @@ Claude Code skill，用于基于 CMake + arm-none-eabi-gcc 的嵌入式工程扫
 
 | 字段 | 必填 | 说明 |
 |------|------|------|
-| `cmake_exe` | 否 | `cmake` 路径或命令名，默认从 PATH 查找 |
+| `cmake_exe` | 否 | `cmake` 路径或命令名，默认从 PATH 查找；工程级配置可覆盖 |
 | `toolchain_prefix` | 否 | 工具链前缀，默认 `arm-none-eabi-` |
-| `toolchain_path` | 否 | 工具链 bin 目录，为空时从 PATH 查找 |
+| `toolchain_path` | 否 | 工具链 bin 目录；注入子进程 PATH 最前，为空时才从 PATH 查找。可用 `;`（Linux 为 `:`）分隔多个目录 |
+| `env` | 否 | 透传给构建的环境变量字典，如 `{"STM32HAL_DIR": "<STM32CubeF1 根目录>"}` |
 | `operation_mode` | 否 | `1` 直接执行 / `2` 输出风险摘要 / `3` 执行前确认 |
 
 ### 工程级配置（workspace/.embedded-agent/config.json）

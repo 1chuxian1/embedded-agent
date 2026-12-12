@@ -32,9 +32,11 @@ skill 目录下的 `config.json` 包含环境级配置，首次使用前确认 `
 }
 ```
 
-- `cmake_exe`：cmake 可执行文件路径，默认从 PATH 查找
+- `cmake_exe`：cmake 可执行文件路径，默认从 PATH 查找（也可写在工程级配置里）
 - `toolchain_prefix`：工具链前缀，默认 `arm-none-eabi-`，用于定位 size 等工具
-- `toolchain_path`：工具链 bin 目录，为空时从 PATH 查找
+- `toolchain_path`：工具链 bin 目录；注入到子进程 PATH 最前（build 的 configure/build
+  因此能找到 `arm-none-eabi-gcc`，无需改系统环境变量）。可用 `os.pathsep` 分隔多个目录，
+  例如 gcc 与 ninja 不在同一处时一次配好\n- `env`：需要透传给构建的环境变量字典（如 HAL 库根目录），会写入进程环境
 - `operation_mode`：`1` 直接执行 / `2` 输出风险摘要但不阻塞 / `3` 执行前确认
 
 ### 工程级配置（workspace/.embedded-agent/config.json）
