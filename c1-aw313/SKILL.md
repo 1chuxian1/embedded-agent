@@ -68,7 +68,7 @@ argument-hint: "[build|rebuild|clean|size|verify] [--project <SDK根>] [--target
 - `objdump_exe`：显式指定 `llvm-objdump.exe`，优先于 `toolchain_dir`
 - `jobs`：并行数，默认 8
 - `timeout_sec`：构建超时，默认 900（实测全量编译约 5 分钟，LTO 链接较慢）
-- `operation_mode`：`1` 直接执行 / `2` 输出风险摘要 / `3` 需追加 `--force` 才执行
+- `operation_mode`：`1` 直接执行 / `2` 输出风险摘要 / `3` 需追加 `--force` 才执行（未带时返回 `status=needs_confirm`、`error.code=confirmation_required`）
 
 ### 工程级配置（workspace/.embedded-agent/config.json）
 

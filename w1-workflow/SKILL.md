@@ -33,7 +33,8 @@ python <skill-dir>/scripts/workflow_preflight.py --workspace <workspace> --actio
 python <skill-dir>/scripts/workflow_plan.py --json
 python <skill-dir>/scripts/workflow_run.py plan --json
 python <skill-dir>/scripts/workflow_run.py build --json
-python <skill-dir>/scripts/workflow_run.py build-flash --json
+python <skill-dir>/scripts/workflow_run.py build-flash --json          # 只构建并停在烧录前确认闸门
+python <skill-dir>/scripts/workflow_run.py build-flash --confirm --json  # 已确认：通过闸门并烧录
 python <skill-dir>/scripts/workflow_run.py build-debug --json
 python <skill-dir>/scripts/workflow_run.py observe --json
 python <skill-dir>/scripts/workflow_run.py verify-hardware --json
@@ -61,6 +62,15 @@ python <skill-dir>/scripts/workflow_run.py diagnose --json
 3. 把确认后的值写入 `missing[].target_file`：工具路径 → `<skills>/<skill>/config.json`；工程/芯片参数 → `<workspace>/.embedded-agent/config.json`。
 4. 补齐后重跑原命令，前置体检通过才会真正开始编译。
 5. 开发者明确表示"这是已配置好的老工程"时，才建议 `--no-preflight`，不要主动推荐。
+
+## build-flash 两段式确认
+
+`build-flash` 分成两段执行，烧录前必须人工确认：
+
+1. 不带 `--confirm`：完成构建并按需做 ELF 尺寸分析，返回 `status=needs_confirm`、`error.code=confirmation_required`，`details.size` 给出 `flash_percent` / `ram_percent` / `exceeded`，**不调用烧录**。
+2. 带 `--confirm`：重新构建（增量）后烧录，并把 `--force` 透传给烧录后端；后端仍会执行自己的探针预检。
+
+烧录前还会做产物新鲜度校验：产物早于工程内最新源码时返回 `error.code=stale_artifact`，要求先重新构建。收到 `needs_confirm` 时应把尺寸与 `exceeded` 展示给用户，等用户明确确认后再加 `--confirm`，不得自行加。
 
 ## 配置说明
 
@@ -109,6 +119,8 @@ w1-workflow 通过读取 `.embedded-agent/config.json` 中其他 skill 的配置
 ## 规则
 
 - `build` 前强制前置体检；缺配置时返回 `config_required` 待问清单，不启动编译
+- `build-flash` 未带 `--confirm` 时只构建并返回 `needs_confirm`，不烧录；确认闸门在脚本层，不依赖提示词
+- 烧录前检查产物新鲜度，`stale_artifact` 时先重新构建，不得跳过
 - `w1-workflow build` 是**增量**构建；用户要求「全量编译 / 重新编译 / clean build」时不要用本 skill 的 `build`，直接调用对应构建 skill 的全量动作（如 `c1-aw313 rebuild`），或先 `c1-aw313 clean` 再 `build`
 - 前置体检与 init 共用同一份规则（`workflow_preflight.py`），不得在别处另写一套缺项判断
 - 发现多个工程或多个候选后端时，只返回候选列表，不自动猜测

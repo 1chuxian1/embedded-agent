@@ -16,6 +16,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from workflow_preflight import PREFLIGHT_ACTIONS, check as preflight_check  # noqa: E402
 from workflow_runtime import (  # noqa: E402
+    check_artifact_fresh,
     discover_aw313_projects,
     get_state_entry,
     hidden_subprocess_kwargs,
@@ -284,7 +285,55 @@ def build_project(workspace: Path, full_config: dict, discovery: dict, backend: 
     return _with_backend(run_json(cmd, workspace), selected)
 
 
-def flash_project(workspace: Path, full_config: dict, state: dict, explicit: str | None) -> dict:
+def collect_build_size(workspace: Path, build_result: dict) -> dict:
+    """对构建产物做 ELF 尺寸分析，供烧录前确认闸门展示。"""
+    backend = (build_result.get("details") or {}).get("backend") or ""
+    if backend != "c1-gcc":
+        return {"status": "skipped", "reason": f"后端 {backend or '未知'} 不做 ELF 尺寸分析"}
+    details = build_result.get("details") or {}
+    artifacts = build_result.get("artifacts") or details.get("artifacts") or {}
+    elf_file = artifacts.get("elf_file") or details.get("elf_file") or ""
+    if not elf_file:
+        return {"status": "skipped", "reason": "构建结果未返回 elf_file"}
+    cmd = [
+        PYTHON_EXE,
+        skill_script("c1-gcc", "gcc_size.py"),
+        "analyze",
+        "--elf",
+        elf_file,
+        "--workspace",
+        str(workspace),
+        "--json",
+    ]
+    size_result = run_json(cmd, workspace)
+    if size_result.get("status") != "ok":
+        return {"status": "error", "error": size_result.get("error") or {"code": "size_failed", "message": "ELF 尺寸分析失败"}}
+    summary = size_result.get("summary") or {}
+    return {
+        "status": "ok",
+        "flash_used": summary.get("flash_used"),
+        "flash_total": summary.get("flash_total"),
+        "flash_percent": summary.get("flash_percent"),
+        "ram_used": summary.get("ram_used"),
+        "ram_total": summary.get("ram_total"),
+        "ram_percent": summary.get("ram_percent"),
+        "exceeded": summary.get("exceeded") or [],
+        "limits": summary.get("limits") or {},
+    }
+
+
+def _gate_summary(size_info: dict) -> str:
+    parts = ["构建完成，烧录前请确认固件尺寸与接线"]
+    if size_info.get("status") == "ok" and size_info.get("flash_percent") is not None:
+        parts.append(f"Flash {size_info['flash_percent']}% / RAM {size_info.get('ram_percent')}%")
+    exceeded = size_info.get("exceeded") or []
+    if exceeded:
+        detail = ", ".join(f"{item.get('metric')} {item.get('percent')}% > {item.get('limit')}%" for item in exceeded)
+        parts.append("超出阈值: " + detail)
+    return "，".join(parts)
+
+
+def flash_project(workspace: Path, full_config: dict, state: dict, explicit: str | None, confirm: bool = False) -> dict:
     workflow_config = full_config.get("w1-workflow", {})
     selected, error = _select_backend(
         explicit,
@@ -301,6 +350,17 @@ def flash_project(workspace: Path, full_config: dict, state: dict, explicit: str
     if not flash_file:
         return {"status": "error", "action": "flash", "error": {"code": "missing_last_build", "message": "未找到 last_build.flash_file，请先执行 workflow build"}}
 
+    stale = check_artifact_fresh(str(flash_file), str(workspace), state)
+    if stale:
+        return {
+            "status": "error",
+            "action": "flash",
+            "summary": stale["message"],
+            "details": stale.get("details", {}),
+            "error": {"code": stale["code"], "message": stale["message"]},
+            "next_actions": ["先执行 workflow build 重新构建后再烧录"],
+        }
+
     if selected == "c2-jieli-isd":
         isd_cfg = full_config.get("c2-jieli-isd", {})
         cmd = [
@@ -315,6 +375,8 @@ def flash_project(workspace: Path, full_config: dict, state: dict, explicit: str
         ]
         if isd_cfg.get("post_build_dir"):
             cmd.extend(["--post-build-dir", isd_cfg["post_build_dir"]])
+        if confirm:
+            cmd.append("--force")
         return _with_backend(run_json(cmd, workspace), "c2-jieli-isd")
 
     if selected == "c2-openocd":
@@ -335,6 +397,8 @@ def flash_project(workspace: Path, full_config: dict, state: dict, explicit: str
             cmd.extend(["--interface", openocd_cfg["interface"]])
         if openocd_cfg.get("target"):
             cmd.extend(["--target", openocd_cfg["target"]])
+        if confirm:
+            cmd.append("--force")
         return _with_backend(run_json(cmd, workspace), "c2-openocd")
 
     if selected == "c2-jlink":
@@ -355,6 +419,8 @@ def flash_project(workspace: Path, full_config: dict, state: dict, explicit: str
             cmd.extend(["--interface", jlink_cfg["interface"]])
         if jlink_cfg.get("speed"):
             cmd.extend(["--speed", str(jlink_cfg["speed"])])
+        if confirm:
+            cmd.append("--force")
         return _with_backend(run_json(cmd, workspace), "c2-jlink")
 
     probe_rs_cfg = full_config.get("c2-probe-rs", {})
@@ -380,6 +446,8 @@ def flash_project(workspace: Path, full_config: dict, state: dict, explicit: str
         cmd.extend(["--speed", str(probe_rs_cfg["speed"])])
     if probe_rs_cfg.get("connect_under_reset"):
         cmd.append("--connect-under-reset")
+    if confirm:
+        cmd.append("--force")
     return _with_backend(run_json(cmd, workspace), "c2-probe-rs")
 
 
@@ -688,6 +756,7 @@ def main() -> None:
     parser.add_argument("--debug-backend", choices=["auto", "c2-jlink", "c2-openocd", "c2-probe-rs"], default=None)
     parser.add_argument("--observe-backend", choices=["auto", "c2-jlink", "c2-openocd", "c2-probe-rs"], default=None)
     parser.add_argument("--no-preflight", action="store_true", help="跳过 build 前的配置体检（老工程 / CI 逃生口）")
+    parser.add_argument("--confirm", action="store_true", help="build-flash 确认烧录：通过烧录前确认闸门并传 --force 给烧录后端")
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args()
 
@@ -770,15 +839,34 @@ def main() -> None:
             if build_result.get("details", {}).get("backend"):
                 used_backends["preferred_build"] = build_result["details"]["backend"]
             state = load_workspace_state(str(workspace))
-            flash_result = flash_project(workspace, full_config, state, args.flash_backend)
-            if flash_result.get("status") == "ok" and flash_result.get("details", {}).get("backend"):
-                used_backends["preferred_flash"] = flash_result["details"]["backend"]
-            result = {
-                "status": flash_result.get("status", "error"),
-                "action": "build-flash",
-                "summary": "build-flash 完成" if flash_result.get("status") == "ok" else flash_result.get("error", {}).get("message", "build-flash 失败"),
-                "details": {"build": build_result, "flash": flash_result},
-            }
+            size_info = collect_build_size(workspace, build_result)
+            if not args.confirm:
+                result = {
+                    "status": "needs_confirm",
+                    "action": "build-flash",
+                    "summary": _gate_summary(size_info),
+                    "details": {"build": build_result, "size": size_info, "requires_confirm": True},
+                    "error": {"code": "confirmation_required", "message": "烧录属于不可逆操作，需确认后执行"},
+                    "next_actions": ["确认固件尺寸与接线后追加 --confirm 重跑", "只构建不烧录可忽略此提示"],
+                }
+            else:
+                flash_result = flash_project(workspace, full_config, state, args.flash_backend, confirm=True)
+                if flash_result.get("status") == "ok" and flash_result.get("details", {}).get("backend"):
+                    used_backends["preferred_flash"] = flash_result["details"]["backend"]
+                if flash_result.get("status") == "ok":
+                    bf_summary = "build-flash 完成"
+                elif flash_result.get("status") == "needs_confirm":
+                    bf_summary = flash_result.get("summary") or "烧录需要确认"
+                else:
+                    bf_summary = (flash_result.get("error") or {}).get("message", "build-flash 失败")
+                result = {
+                    "status": flash_result.get("status", "error"),
+                    "action": "build-flash",
+                    "summary": bf_summary,
+                    "details": {"build": build_result, "size": size_info, "flash": flash_result},
+                    "error": flash_result.get("error"),
+                    "next_actions": flash_result.get("next_actions"),
+                }
     elif args.action == "build-debug":
         build_result = build_project(workspace, full_config, discovery, args.build_backend)
         if build_result.get("status") == "error":
@@ -838,7 +926,7 @@ def main() -> None:
         output_json(wrapped)
     else:
         print(f"[workflow {args.action}] {wrapped['summary']}")
-        if wrapped.get("error"):
+        if wrapped.get("error") and wrapped.get("status") == "error":
             sys.exit(1)
 
 

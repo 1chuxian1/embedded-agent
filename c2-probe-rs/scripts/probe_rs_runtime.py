@@ -290,3 +290,78 @@ def emit_stream_record(*, source: str, channel_type: str, text: str, as_json: bo
         print(json.dumps(record, ensure_ascii=False), flush=True)
     else:
         print(text, end="" if text.endswith(("\n", "\r")) else "\n", flush=True)
+
+# 产物新鲜度校验
+
+SOURCE_SUFFIXES = {".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hh", ".s", ".ld", ".cmake", ".mk"}
+SOURCE_FILENAMES = {"CMakeLists.txt", "Makefile", "CMakePresets.json"}
+SKIP_DIR_NAMES = {"build", "out", "dist", ".git", ".embedded-agent", "__pycache__", "node_modules", ".vs", "obj", "Debug", "Release"}
+MAX_SOURCE_FILES = 20000
+
+
+def _iso_from_ts(ts: float) -> str:
+    return datetime.fromtimestamp(ts).astimezone().isoformat(timespec="seconds")
+
+
+def resolve_artifact_path(path: str, workspace: str | None = None) -> Path:
+    artifact = Path(str(path))
+    if not artifact.is_absolute():
+        candidate = workspace_root(workspace) / artifact
+        if candidate.exists() or not artifact.exists():
+            artifact = candidate
+    return artifact
+
+
+def newest_source(project_dir: Path) -> tuple[float, str]:
+    newest_mtime, newest_path, scanned = 0.0, "", 0
+    for current, dir_names, file_names in os.walk(project_dir):
+        dir_names[:] = [name for name in dir_names if name not in SKIP_DIR_NAMES and not name.startswith("build")]
+        for name in file_names:
+            path = Path(current) / name
+            if path.suffix not in SOURCE_SUFFIXES and name not in SOURCE_FILENAMES:
+                continue
+            scanned += 1
+            if scanned > MAX_SOURCE_FILES:
+                return newest_mtime, newest_path
+            try:
+                mtime = path.stat().st_mtime
+            except OSError:
+                continue
+            if mtime > newest_mtime:
+                newest_mtime, newest_path = mtime, str(path)
+    return newest_mtime, newest_path
+
+
+def check_artifact_fresh(file_path: str, workspace: str | None = None, state: dict | None = None, project_dir: str | None = None) -> dict | None:
+    """产物必须不早于构建记录与最新源码，返回错误字典或 None。"""
+    if is_missing(file_path):
+        return None
+    artifact = resolve_artifact_path(str(file_path), workspace)
+    if not artifact.is_file():
+        return None
+    try:
+        artifact_mtime = artifact.stat().st_mtime
+    except OSError:
+        return None
+    if state is None:
+        state = load_workspace_state(workspace)
+    last_build = get_state_entry(state, "last_build")
+    project = project_dir or last_build.get("project") or ""
+    if project:
+        project_path = Path(str(project))
+        if not project_path.is_absolute():
+            project_path = workspace_root(workspace) / project_path
+        if project_path.is_dir():
+            newest_mtime, newest_path = newest_source(project_path)
+            if newest_mtime and newest_mtime > artifact_mtime + 1:
+                return {
+                    "code": "stale_artifact",
+                    "message": f"源码晚于产物，请先重新构建: {newest_path}",
+                    "details": {
+                        "artifact": str(artifact),
+                        "artifact_mtime": _iso_from_ts(artifact_mtime),
+                        "newest_source": newest_path,
+                        "newest_source_mtime": _iso_from_ts(newest_mtime),
+                    },
+                }
+    return None

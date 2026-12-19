@@ -40,7 +40,7 @@ skill 目录下的 `config.json` 包含环境级配置（工具路径、端口�
 - `gdb_port`：GDB Server 端口，默认 3333
 - `telnet_port`：Telnet 端口，默认 4444
 - `gdb_exe`：arm-none-eabi-gdb 路径，GDB 调试子命令（run/backtrace/locals）需要
-- `operation_mode`：`1` 直接执行 / `2` 输出风险摘要但不阻塞 / `3` 执行前确认
+- `operation_mode`：`1` 直接执行 / `2` 输出风险摘要但不阻塞 / `3` 执行前确认（`flash`/`erase`/`reset`/`reset-init`/`raw` 返回 `status=needs_confirm`，必须追加 `--force`）
 
 ### 工程级配置（.embedded-agent/config.json）
 
@@ -278,6 +278,18 @@ semihosting
 
 捕获目标通过 `printf`（SVC 指令）输出的调试信息，类似 J-Link RTT。
 
+## 烧录前预检（flash 强制执行）
+
+`flash` 按固定顺序检查，任一失败立即返回，不进入烧录：
+
+| 顺序 | 检查 | 失败返回 |
+|---|---|---|
+| 1 | `operation_mode=3` 且未带 `--force` | `status=needs_confirm`、`error.code=confirmation_required` |
+| 2 | 产物不早于工程内最新源码 | `error.code=stale_artifact` |
+| 3 | `probe` 探测探针与目标连通性 | `error.code=probe_check_failed`，`details.probe.present=false` |
+
+预检失败按 `next_actions` 提示人工处理，不自动重试、不改 cfg 参数。
+
 ## 输出格式
 
 所有脚本以 JSON 格式返回，基础字段为 `status`（ok/error）、`action`、`summary`、`details`，并可能附带 `context`、`artifacts`、`metrics`、`state`、`next_actions`、`timing`。流式观测命令使用 JSON Lines，并统一输出 `source`、`channel_type`、`stream_type`。
@@ -334,7 +346,9 @@ GDB 调用栈示例：
 - `erase --mode mass` 在未命中映射时直接返回 `mass_erase_unsupported`，避免误以为已做整片擦除
 - 检测到 Flash 锁保护时只提示，不自动解锁
 - 连接失败时给出排查建议（检查连线、供电、驱动、cfg 路径），不自动尝试更激进参数
-- 烧录、擦除、复位在参数完整且用户意图明确时直接执行
+- 烧录、擦除、复位、reset-init、raw 受 `operation_mode` 约束：`mode=3` 必须带 `--force`
+- `flash` 前强制探针预检（`probe` 动作）与产物新鲜度校验：失败分别返回 `probe_check_failed` / `stale_artifact`，均不进入烧录
+- 收到 `status=needs_confirm` 必须停下等用户确认，不得自行加 `--force`
 - `gdb-server` 启动后返回端口和连接方式，进程保持运行
 - GDB 调试（run/backtrace/locals）需要配置 `gdb_exe`（arm-none-eabi-gdb 路径）
 - Telnet 调试命令每次启动独立的 OpenOCD Server，执行完自动关闭

@@ -16,6 +16,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from jlink_runtime import (
+    check_artifact_fresh,
     load_local_config,
     load_project_config,
     save_project_config,
@@ -53,6 +54,64 @@ ERROR_PATTERNS = [
     (r"Unknown device", "unknown_device", "未知芯片型号，请确认 --device 参数"),
     (r"VTarget too low", "vtarget_low", "目标电压过低，请检查目标板供电"),
 ]
+
+
+IRREVERSIBLE_ACTIONS = {"flash", "write-mem", "reset"}
+
+
+def operation_mode_gate(action: str, operation_mode: int, force: bool, details: dict | None = None) -> dict | None:
+    if action not in IRREVERSIBLE_ACTIONS or operation_mode < 3 or force:
+        return None
+    return {
+        "status": "needs_confirm",
+        "action": action,
+        "summary": f"{action} 属于不可逆操作，确认后追加 --force 再执行（operation_mode=3）",
+        "error": {"code": "confirmation_required", "message": "operation_mode=3 时写操作必须人工确认"},
+        "details": {"operation_mode": operation_mode, **(details or {})},
+        "next_actions": ["确认固件与接线后追加 --force 重跑", "或把 config.json 的 operation_mode 调为 1/2"],
+    }
+
+
+def flash_precheck(exe: str, device: str, action: str, interface: str, speed: str, serial_no: str) -> dict:
+    """烧录前探针连通性预检，只读不写目标。"""
+    if action != "flash":
+        return {"ok": True, "probe": None}
+    probe = run_jlink(
+        exe=exe, device=device, action="info",
+        interface=interface, speed=speed, serial_no=serial_no,
+    )
+    probe_details = probe.get("details") or {}
+    probe_info = {
+        "present": probe.get("status") == "ok",
+        "type": "jlink",
+        "serial_no": probe_details.get("serial_no", serial_no or ""),
+    }
+    for key in ("vtarget_v", "firmware"):
+        if key in probe_details:
+            probe_info[key] = probe_details[key]
+    if probe.get("status") != "ok":
+        probe_error = probe.get("error") or {}
+        return {
+            "ok": False,
+            "probe": probe_info,
+            "error": {
+                "code": "probe_check_failed",
+                "message": "烧录前探针预检失败: " + (probe_error.get("message") or "未能连接目标"),
+                "probe_error": probe_error.get("code", ""),
+            },
+        }
+    return {"ok": True, "probe": probe_info}
+
+
+def _finish(result: dict, as_json: bool) -> None:
+    if as_json:
+        output_json(result)
+    elif result.get("status") == "needs_confirm":
+        print(result.get("summary", ""), file=sys.stderr)
+    else:
+        error = result.get("error") or {}
+        print(f"[{result.get('action', '')}] 失败 — {error.get('message', result.get('summary', '未知错误'))}", file=sys.stderr)
+    sys.exit(0 if result.get("status") == "needs_confirm" else 1)
 
 
 def build_jlink_cmd(exe: str, device: str, script_path: str, serial_no: str = "") -> list:
@@ -302,21 +361,26 @@ def run_jlink(exe: str, device: str, action: str, interface: str = "SWD",
                 details[k] = v
 
         # 判断状态: returncode!=0 可能只是警告，需结合输出判断
+        error = None
         if proc.returncode != 0 and "error_code" not in parsed:
             if action == "flash" and parsed.get("verified"):
                 status = "ok"
             else:
                 status = "error"
                 summary = f"执行返回非零退出码: {proc.returncode}"
+                error = {"code": "jlink_failed", "message": f"JLink.exe 执行失败，返回码: {proc.returncode}"}
         else:
             status = "ok"
 
-        return {
+        result = {
             "status": status,
             "action": action,
             "summary": summary,
             "details": details,
         }
+        if error:
+            result["error"] = error
+        return result
     finally:
         try:
             os.unlink(script_path)
@@ -436,6 +500,7 @@ def main():
     parser.add_argument("--count", type=int, default=1, help="单步次数（step 用）")
     parser.add_argument("--timeout-ms", default="2000", help="run-to 等待断点命中的超时毫秒数")
     parser.add_argument("--workspace", default=None, help="workspace 根目录，默认当前目录")
+    parser.add_argument("--force", action="store_true", help="operation_mode=3 时确认执行写操作")
     parser.add_argument("--json", action="store_true", dest="as_json")
 
     args = parser.parse_args()
@@ -500,6 +565,38 @@ def main():
         else:
             print(f"错误: {result['error']['message']}", file=sys.stderr)
         sys.exit(1)
+
+    state = load_workspace_state(str(workspace))
+    operation_mode = int(load_local_config(__file__).get("operation_mode", 1) or 1)
+    gate = operation_mode_gate(args.action, operation_mode, args.force)
+    if gate:
+        _finish(gate, args.as_json)
+
+    if args.action == "flash":
+        stale = check_artifact_fresh(args.file, str(workspace), state)
+        if stale:
+            _finish({
+                "status": "error",
+                "action": "flash",
+                "summary": stale["message"],
+                "details": stale.get("details", {}),
+                "error": {"code": stale["code"], "message": stale["message"]},
+                "next_actions": ["先重新构建固件，再执行烧录"],
+            }, args.as_json)
+        precheck = flash_precheck(
+            params["exe"], params["device"], args.action,
+            params["interface"], params["speed"], params["serial_no"],
+        )
+        if not precheck["ok"]:
+            error = precheck["error"]
+            _finish({
+                "status": "error",
+                "action": "flash",
+                "summary": error["message"],
+                "details": {"probe": precheck["probe"], "device": params["device"]},
+                "error": {"code": error["code"], "message": error["message"], "probe_error": error.get("probe_error", "")},
+                "next_actions": ["检查 SWD 接线与目标板供电后重试", "不要反复重试或改用其他探针参数"],
+            }, args.as_json)
 
     result = run_jlink(
         exe=params["exe"],

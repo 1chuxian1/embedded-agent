@@ -36,7 +36,7 @@ Windows 下优先使用 `py -3` 调用脚本；若 `arm-none-eabi-gdb` 已在 `P
 - `gdb_exe`：`arm-none-eabi-gdb` 路径，`gdb` 子命令需要
 - `gdb_port`：默认 GDB 端口
 - `dap_port`：预留给交互式 DAP 会话
-- `operation_mode`：`1` 直接执行 / `2` 输出风险摘要但不阻塞 / `3` 执行前确认
+- `operation_mode`：`1` 直接执行 / `2` 输出风险摘要但不阻塞 / `3` 执行前确认（`flash`/`erase`/`reset`/`write-mem` 返回 `status=needs_confirm`，必须追加 `--force`）
 
 ### 工程级配置（.embedded-agent/config.json）
 
@@ -99,10 +99,22 @@ py -3 <skill-dir>/scripts/probe_rs_gdb.py backtrace --chip STM32F407VGTx --elf b
 py -3 <skill-dir>/scripts/probe_rs_rtt.py --chip STM32F407VGTx --json
 ```
 
+## 烧录前预检（flash 强制执行）
+
+`flash` 按固定顺序检查，任一失败立即返回，不进入烧录：
+
+| 顺序 | 检查 | 失败返回 |
+|---|---|---|
+| 1 | `operation_mode=3` 且未带 `--force` | `status=needs_confirm`、`error.code=confirmation_required` |
+| 2 | 产物不早于工程内最新源码 | `error.code=stale_artifact` |
+| 3 | `info` 探测探针与目标芯片 | `error.code=probe_check_failed` 或 `chip_mismatch` |
+
 ## 核心规则
 
 - 不自动猜测 `chip`，缺失时直接报错
 - 多探针场景建议显式提供 `--probe`；若未检测到任何探针，应提示用户检查 USB 连接并重试；若探针配置错误（如 VID:PID 不匹配），应报告具体错误信息并建议运行 `list` 子命令确认可用探针
 - `.bin` 烧录必须显式提供地址
 - `workflow build-debug` 只走 one-shot 诊断包装，不启动需要人工接管的长期 DAP 会话
+- 收到 `status=needs_confirm` 必须停下等用户确认，不得自行加 `--force`
+- `chip_mismatch` / `probe_check_failed` 不进入烧录，先核对 `--chip`、接线与供电
 - Windows 下若要用 `probe-rs` 驱动 `J-Link`，通常需要切换到 `WinUSB`，这会影响 SEGGER 官方工具继续使用；若仍依赖 J-Link 官方工具链，优先继续用现有 `jlink` skill

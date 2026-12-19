@@ -41,7 +41,7 @@ skill 目录下的 `config.json` 包含环境级配置（工具路径、端口�
 - `serial_no`：默认探针序列号，多探针场景下使用
 - `rtt_telnet_port`：RTT 端口，0 表示使用工具默认值
 - `swo_command`：可选，完整 SWO viewer 命令数组，供 `jlink_swo.py` 包装
-- `operation_mode`：`1` 直接执行 / `2` 输出风险摘要但不阻塞 / `3` 执行前确认
+- `operation_mode`：`1` 直接执行 / `2` 输出风险摘要但不阻塞 / `3` 执行前确认（`flash`/`write-mem`/`reset` 返回 `status=needs_confirm`，必须追加 `--force`）
 
 ### 工程级配置（.embedded-agent/config.json）
 
@@ -199,6 +199,18 @@ python <skill-dir>/scripts/jlink_gdb.py locals \
 
 GDB 调试需要 ELF 文件才能进行源码级调试（断点到函数名、查看变量）。没有 ELF 时仍可使用地址级调试。
 
+## 烧录前预检（flash 强制执行）
+
+`flash` 按固定顺序检查，任一失败立即返回，不进入烧录：
+
+| 顺序 | 检查 | 失败返回 |
+|---|---|---|
+| 1 | `operation_mode=3` 且未带 `--force` | `status=needs_confirm`、`error.code=confirmation_required` |
+| 2 | 产物不早于工程内最新源码 | `error.code=stale_artifact` |
+| 3 | `info` 探测探针连通性 | `error.code=probe_check_failed`，`details.probe.present=false` |
+
+预检失败按 `next_actions` 提示人工处理，不自动重试、不改探针参数。
+
 ## 输出格式
 
 所有脚本以 JSON 格式返回，基础字段为 `status`（ok/error）、`action`、`summary`、`details`，并可能附带 `context`、`artifacts`、`metrics`、`state`、`next_actions`、`timing`。流式观测命令使用 JSON Lines，并统一输出 `source`、`channel_type`、`stream_type`。
@@ -254,7 +266,9 @@ run-to 示例（断点命中）：
 - 参数解析优先级为：**CLI 显式参数 > `.embedded-agent/config.json`（工程级）> `skill/config.json`（环境级）> `.embedded-agent/state.json` > 默认值/报错**
 - `.bin` 文件必须显式提供烧录地址，缺失时报错
 - 连接失败时给出排查建议（检查连线、供电、接口类型、速度），不自动尝试更激进参数
-- 烧录、写内存、复位在参数完整且用户意图明确时直接执行
+- 烧录前预检失败不继续烧录：`probe_check_failed` 先查 SWD 接线与目标板供电，不要反复重试
+- `operation_mode=3` 时只返回 `needs_confirm`，收到该状态必须停下等用户确认，不得自行加 `--force`
+- 烧录、写内存、复位受 `operation_mode` 约束：`mode=3` 必须带 `--force`；参数完整且用户意图明确时按配置直接执行
 - `run-to` 的断点在单次 JLink 会话内完成设置和清除，不存在跨会话 handle 问题
 - 结果回显中始终包含目标芯片、接口类型和执行动作
 - 产物路径（elf/file）不进入工程配置，仍只依赖 `state.json`

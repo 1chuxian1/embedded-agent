@@ -242,9 +242,11 @@ def main() -> None:
         firmware_enabled = bool(local_config.get("pack_firmware", project_config.get("pack_firmware", True))) and not args.no_pack_firmware
 
         if args.dry_run or operation_mode == 3 and not args.force:
+            needs_confirm = not args.dry_run
             result = make_result(
-                status="ok", action=args.action,
+                status="needs_confirm" if needs_confirm else "ok", action=args.action,
                 summary="已生成构建命令（未执行）" if args.dry_run else "需要确认后才能执行",
+                error={"code": "confirmation_required", "message": "operation_mode=3 时写操作必须人工确认"} if needs_confirm else None,
                 details={"command": cmd, "clean_command": clean_cmd, "cwd": str(project), "utils_dir": utils_dir, "operation_mode": operation_mode,
                          "package_images": package_enabled,
                          "package_commands": package_commands(post_build, "sdk") if package_enabled else [],

@@ -91,7 +91,7 @@ argument-hint: "[status|plan|flash] [--post-build-dir <目录>] [--file <sdk.elf
 1. 解析 `post_build` 目录与 ELF 名（默认 `sdk`，来自 `w1-workflow` 的 `last_build.flash_file`）
 2. `status` 式前置校验：缺失任一必需文件直接拒绝，不猜测
 3. 若 `state.last_build.status != ok`，拒绝烧录（防止把失败构建的旧产物写进板子）
-4. 按 `operation_mode` 决定是否执行；`--dry-run` 永远只返回命令
+4. 按 `operation_mode` 决定是否执行（`3` 且未带 `--force` 返回 `status=needs_confirm`、`error.code=confirmation_required`）；`--dry-run` 永远只返回命令
 5. 把 `tools/utils` 注入 `PATH` 后，在 `post_build` 目录执行 `cmd /d /c download.bat sdk`
 6. **成功判据**：返回码为 0 **且 `update.ufw` 的 mtime 被刷新**。仅看返回码会误判——`download.bat` 末尾还有 `copy` / `del` / `ping`，即使 `isd_download.exe` 失败也可能返回 0
 7. 成功后写回工程配置与 `state.json:last_flash`

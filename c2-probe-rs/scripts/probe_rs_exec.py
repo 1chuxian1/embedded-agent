@@ -17,6 +17,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 from probe_rs_runtime import (
     build_artifacts,
+    check_artifact_fresh,
     default_config_path,
     get_state_entry,
     hidden_subprocess_kwargs,
@@ -37,6 +38,72 @@ from probe_rs_runtime import (
 
 
 ALL_ACTIONS = ["list", "info", "flash", "erase", "reset", "read-mem", "write-mem", "attach", "run"]
+
+IRREVERSIBLE_ACTIONS = {"flash", "erase", "write-mem", "reset"}
+
+
+def operation_mode_gate(action: str, operation_mode: int, force: bool) -> dict | None:
+    if action not in IRREVERSIBLE_ACTIONS or operation_mode < 3 or force:
+        return None
+    return {
+        "action": action,
+        "message": f"{action} 需要确认后才能执行（operation_mode=3）",
+        "operation_mode": operation_mode,
+    }
+
+
+def flash_precheck(info_cmd: list[str], expected_chip: str) -> dict:
+    """烧录前信息预检，只读不写目标。"""
+    info = run_command("info", info_cmd)
+    info_details = info.get("details") or {}
+    detected_chip = info_details.get("chip") or ""
+    probe_info = {
+        "present": info.get("status") == "ok",
+        "type": "probe-rs",
+    }
+    if info_details.get("probe"):
+        probe_info["probe"] = info_details["probe"]
+    if detected_chip:
+        probe_info["detected_chip"] = detected_chip
+    if info.get("status") != "ok":
+        info_error = info.get("error") or {}
+        return {
+            "ok": False,
+            "probe": probe_info,
+            "error": {
+                "code": "probe_check_failed",
+                "message": "烧录前探针预检失败: " + (info_error.get("message") or "未能连接目标"),
+                "probe_error": info_error.get("code", ""),
+            },
+        }
+    match = None
+    if detected_chip and expected_chip:
+        detected = detected_chip.strip().lower()
+        expected = expected_chip.strip().lower()
+        match = detected == expected or detected.startswith(expected + " ") or detected.startswith(expected + "(")
+        probe_info["match"] = match
+        if not match:
+            return {
+                "ok": False,
+                "probe": probe_info,
+                "error": {
+                    "code": "chip_mismatch",
+                    "message": f"目标芯片与配置不一致: 期望 {expected_chip}，检测到 {detected_chip}",
+                    "probe_error": "chip_mismatch",
+                },
+            }
+    return {"ok": True, "probe": probe_info}
+
+
+def _finish(result: dict, as_json: bool) -> None:
+    if as_json:
+        output_json(result)
+    elif result.get("status") == "needs_confirm":
+        print(result.get("summary", ""), file=sys.stderr)
+    else:
+        error = result.get("error") or {}
+        print(f"[probe-rs {result.get('action', '')}] 失败 — {error.get('message', result.get('summary', ''))}", file=sys.stderr)
+    sys.exit(0 if result.get("status") == "needs_confirm" else 1)
 
 ERROR_PATTERNS = [
     (r"no probes were found", "no_probe_found", "未检测到调试探针，请检查 USB 连接和驱动"),
@@ -393,6 +460,7 @@ def main() -> None:
     parser.add_argument("--chip-erase", action="store_true", help="烧录前整片擦除")
     parser.add_argument("--config", default=None, help="skill config.json 路径")
     parser.add_argument("--workspace", default=None, help="workspace 根目录，默认当前目录")
+    parser.add_argument("--force", action="store_true", help="operation_mode=3 时确认执行写操作")
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args()
 
@@ -438,6 +506,55 @@ def main() -> None:
         else:
             print(f"错误: {exc}", file=sys.stderr)
         sys.exit(1)
+
+    operation_mode = int(config.get("operation_mode", 1) or 1)
+    gate = operation_mode_gate(args.action, operation_mode, args.force)
+    if gate:
+        result = make_result(
+            status="needs_confirm",
+            action=args.action,
+            summary=gate["message"],
+            details={"operation_mode": operation_mode, "requires_force": True},
+            context=parameter_context(provider="c2-probe-rs", workspace=str(workspace), parameter_sources=parameter_sources, config_path=config_path),
+            error={"code": "confirmation_required", "message": gate["message"]},
+            next_actions=["确认固件与接线后追加 --force 重跑", "或把 config.json 的 operation_mode 调为 1/2"],
+            timing=make_timing(started_at, (time.time() - started_ts) * 1000),
+        )
+        _finish(result, args.as_json)
+
+    if args.action == "flash":
+        stale = check_artifact_fresh(params["file"] or "", str(workspace), state)
+        if stale:
+            result = make_result(
+                status="error",
+                action="flash",
+                summary=stale["message"],
+                details=stale.get("details", {}),
+                context=parameter_context(provider="c2-probe-rs", workspace=str(workspace), parameter_sources=parameter_sources, config_path=config_path),
+                error={"code": stale["code"], "message": stale["message"]},
+                next_actions=["先重新构建固件，再执行烧录"],
+                timing=make_timing(started_at, (time.time() - started_ts) * 1000),
+            )
+            _finish(result, args.as_json)
+        try:
+            info_cmd = build_command("info", params, args)
+        except ValueError as exc:
+            info_cmd = []
+        if info_cmd:
+            precheck = flash_precheck(info_cmd, params["chip"] or "")
+            if not precheck["ok"]:
+                error = precheck["error"]
+                result = make_result(
+                    status="error",
+                    action="flash",
+                    summary=error["message"],
+                    details={"probe": precheck["probe"]},
+                    context=parameter_context(provider="c2-probe-rs", workspace=str(workspace), parameter_sources=parameter_sources, config_path=config_path),
+                    error={"code": error["code"], "message": error["message"], "probe_error": error.get("probe_error", "")},
+                    next_actions=["检查 SWD 接线与目标板供电后重试", "不要反复重试或改用其他探针参数"],
+                    timing=make_timing(started_at, (time.time() - started_ts) * 1000),
+                )
+                _finish(result, args.as_json)
 
     raw_result = run_command(args.action, cmd, args.duration)
     elapsed_ms = (time.time() - started_ts) * 1000

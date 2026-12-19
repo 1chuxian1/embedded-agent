@@ -393,9 +393,11 @@ def main() -> None:
     operation_mode = int(local_config.get("operation_mode", 2) or 2)
     if operation_mode == 3 and not args.force:
         result = make_result(
-            status="ok", action="flash", summary="烧录需要确认后执行",
+            status="needs_confirm", action="flash", summary="烧录需要确认后执行",
             details={"command": cmd, "cwd": str(post_build), "operation_mode": operation_mode, "isd_command": report["isd_command"]},
-            context=context, next_actions=["追加 --force，或把 operation_mode 调为 1/2"],
+            context=context,
+            error={"code": "confirmation_required", "message": "operation_mode=3 时烧录必须人工确认"},
+            next_actions=["追加 --force，或把 operation_mode 调为 1/2"],
         )
         result["timing"] = make_timing(started_at, (time.time() - started_ts) * 1000)
         if args.as_json:
