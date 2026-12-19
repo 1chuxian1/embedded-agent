@@ -1,6 +1,6 @@
 # w1-workflow
 
-**阶段 W1 · 流程编排（横跨 C / D）**
+**阶段 W1 · 流程编排（横跨 A / B / C / D）**
 
 `w1-workflow` 是一个薄编排层，只负责：
 
@@ -22,6 +22,13 @@ python w1-workflow/scripts/workflow_preflight.py --workspace <workspace> --actio
 
 python w1-workflow/scripts/workflow_plan.py --json
 python w1-workflow/scripts/workflow_run.py plan --json
+
+# A / B 阶段链：原理图 → board.yaml；board.yaml + 需求 → 四层工程
+python w1-workflow/scripts/workflow_run.py verify-hardware --json
+python w1-workflow/scripts/workflow_run.py generate-firmware --json
+# generate-firmware 加 --compile 时由 b3 追加真实编译联调（需工具链与 HAL 就绪）
+python w1-workflow/scripts/workflow_run.py generate-firmware --compile --json
+
 python w1-workflow/scripts/workflow_run.py build --json
 python w1-workflow/scripts/workflow_run.py build-flash --json
 python w1-workflow/scripts/workflow_run.py build-debug --json

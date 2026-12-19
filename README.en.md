@@ -33,13 +33,13 @@ embedded-agent targets exactly that gap — letting AI drive those tools and cha
 
 | Phase | Status | Current gap |
 |:---:|---|---|
-| **A** Hardware | ⬜ Planned | Schematic parsing, pin conflict checks |
+| **A** Hardware | ✅ Implemented | — |
 | **B** Codegen | ✅ Implemented | b0–b3 pipeline shipped (standard / scaffold / drivers / validation) |
 | **C** Build & Flash | ✅ Implemented | — |
 | **D** Debug & Observe | ✅ Implemented | — |
 | **E** Verify & Ship | ⬜ Planned | Assertion set, regression flow, release action |
 
-**C and D are usable today**, forming the minimum loop of "compile, flash, observe"; A, B, and E have design goals only. Phase boundaries, reserved skills, and how to contribute are covered in "Phase Model: A → E" below.
+**A, B, C, and D are usable today**, covering the full path from schematic to generated firmware, build/flash, and observation; E has design goals only. Phase boundaries, reserved skills, and how to contribute are covered in "Phase Model: A → E" below.
 
 ---
 
@@ -99,7 +99,7 @@ Jieli AW31X is the one exception: the toolchain, make wrapper, and flash keys ar
 
 ## Phase Model: A → E
 
-Skills are organised around the full embedded development loop. **The letter is the phase, the number is the functional step inside it**; when a step has several tool implementations, they share the number and are picked one-of-N. The orchestration layer uses the `W` prefix and spans C / D.
+Skills are organised around the full embedded development loop. **The letter is the phase, the number is the functional step inside it**; when a step has several tool implementations, they share the number and are picked one-of-N. The orchestration layer uses the `W` prefix and spans A / B / C / D.
 
 ```text
 A   Hardware      schematic / netlist → board description              a1 → a5 chain
