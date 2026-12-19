@@ -481,4 +481,12 @@ All scripts return a unified JSON structure that AI parses directly for status, 
 
 ---
 
+## Follow the WeChat Official Account
+
+Follow the WeChat Official Account "石头AI工程笔记" (Stone AI Engineering Notes) to discuss embedded AI development and this project:
+
+![WeChat Official Account QR code](./docs/Zassets/wechat-oa-qr.png)
+
+---
+
 > Found an issue? Open a [GitHub Issue](https://github.com/1chuxian1/embedded-agent/issues). PRs are welcome.

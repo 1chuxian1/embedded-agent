@@ -473,4 +473,12 @@ Skill 本身只是 Python 脚本，真正干活的是下面这些外部工具。
 
 ---
 
+## 关注公众号
+
+关注公众号「石头AI工程笔记」，一起交流嵌入式 AI 开发与本项目实践：
+
+![石头AI工程笔记公众号二维码](./docs/Zassets/wechat-oa-qr.png)
+
+---
+
 > 有问题请提 [GitHub Issues](https://github.com/1chuxian1/embedded-agent/issues)，欢迎贡献 PR。
