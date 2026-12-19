@@ -12,7 +12,7 @@ import validate_build
 def _mini_project(ws: Path) -> Path:
     project = ws / "firmware"
     (project / "app").mkdir(parents=True)
-    (project / "if").mkdir(parents=True)
+    (project / "interface").mkdir(parents=True)
     (project / "bsp").mkdir(parents=True)
     (project / "hal").mkdir(parents=True)
     return project
@@ -38,30 +38,30 @@ class LayerIncludeTests(unittest.TestCase):
     def test_app_including_interface_is_ok(self):
         ws = Path(tempfile.mkdtemp())
         project = _mini_project(ws)
-        (project / "if" / "uart_if.h").write_text(
-            "#ifndef UART_IF_H\n#include <stdint.h>\n#endif\n", encoding="utf-8")
+        (project / "interface" / "uart_api.h").write_text(
+            "#ifndef UART_API_H\n#include <stdint.h>\n#endif\n", encoding="utf-8")
         (project / "app" / "app_demo.c").write_text(
-            '#include "uart_if.h"\n#include <stdint.h>\nvoid app_run(void) { int x = 1; (void)x; }\n',
+            '#include "uart_api.h"\n#include <stdint.h>\nvoid app_run(void) { int x = 1; (void)x; }\n',
             encoding="utf-8")
         result = validate_build.lint_project(project)
         self.assertEqual([e for e in result["errors"] if e["rule"] == "layer_include"], [])
 
 
-class IfPurityTests(unittest.TestCase):
+class InterfacePurityTests(unittest.TestCase):
     def test_interface_with_hal_header_is_error(self):
         ws = Path(tempfile.mkdtemp())
         project = _mini_project(ws)
-        (project / "if" / "uart_if.h").write_text(
+        (project / "interface" / "uart_api.h").write_text(
             '#include "stm32f1xx_hal.h"\n', encoding="utf-8")
         result = validate_build.lint_project(project)
-        self.assertTrue(any(e["rule"] == "if_purity" for e in result["errors"]))
+        self.assertTrue(any(e["rule"] == "interface_purity" for e in result["errors"]))
 
     def test_interface_with_stdint_is_ok(self):
         ws = Path(tempfile.mkdtemp())
         project = _mini_project(ws)
-        (project / "if" / "uart_if.h").write_text("#include <stdint.h>\n", encoding="utf-8")
+        (project / "interface" / "uart_api.h").write_text("#include <stdint.h>\n", encoding="utf-8")
         result = validate_build.lint_project(project)
-        self.assertEqual([e for e in result["errors"] if e["rule"] == "if_purity"], [])
+        self.assertEqual([e for e in result["errors"] if e["rule"] == "interface_purity"], [])
 
 
 class IrqBlacklistTests(unittest.TestCase):
@@ -210,8 +210,8 @@ class CompileContractTests(unittest.TestCase):
         from unittest import mock
         ws = Path(tempfile.mkdtemp())
         project = _mini_project(ws)
-        (project / "if" / "uart_if.h").write_text("#include <stdint.h>\n", encoding="utf-8")
-        (project / "app" / "app_demo.c").write_text('#include "uart_if.h"\nint x = 1;\n', encoding="utf-8")
+        (project / "interface" / "uart_api.h").write_text("#include <stdint.h>\n", encoding="utf-8")
+        (project / "app" / "app_demo.c").write_text('#include "uart_api.h"\nint x = 1;\n', encoding="utf-8")
         (project / "board_config.h").write_text("#ifndef BOARD_CONFIG_H\n#endif\n", encoding="utf-8")
         with mock.patch.object(
             validate_build, "_check_compile",
@@ -225,16 +225,16 @@ class IncludeCycleTests(unittest.TestCase):
     def test_cycle_detected(self):
         ws = Path(tempfile.mkdtemp())
         project = _mini_project(ws)
-        (project / "if" / "a.h").write_text('#include "b.h"\n', encoding="utf-8")
-        (project / "if" / "b.h").write_text('#include "a.h"\n', encoding="utf-8")
+        (project / "interface" / "a.h").write_text('#include "b.h"\n', encoding="utf-8")
+        (project / "interface" / "b.h").write_text('#include "a.h"\n', encoding="utf-8")
         result = validate_build.lint_project(project)
         self.assertTrue(any(e["rule"] == "include_cycle" for e in result["errors"]))
 
     def test_acyclic_ok(self):
         ws = Path(tempfile.mkdtemp())
         project = _mini_project(ws)
-        (project / "if" / "a.h").write_text('#include "b.h"\n', encoding="utf-8")
-        (project / "if" / "b.h").write_text("#include <stdint.h>\n", encoding="utf-8")
+        (project / "interface" / "a.h").write_text('#include "b.h"\n', encoding="utf-8")
+        (project / "interface" / "b.h").write_text("#include <stdint.h>\n", encoding="utf-8")
         result = validate_build.lint_project(project)
         self.assertEqual([e for e in result["errors"] if e["rule"] == "include_cycle"], [])
 
@@ -248,9 +248,9 @@ class MainTests(unittest.TestCase):
     def test_clean_project_passes(self):
         ws = Path(tempfile.mkdtemp())
         project = _mini_project(ws)
-        (project / "if" / "uart_if.h").write_text("#include <stdint.h>\n", encoding="utf-8")
+        (project / "interface" / "uart_api.h").write_text("#include <stdint.h>\n", encoding="utf-8")
         (project / "app" / "app_demo.c").write_text(
-            '#include "uart_if.h"\nint x = 1;\n', encoding="utf-8")
+            '#include "uart_api.h"\nint x = 1;\n', encoding="utf-8")
         (project / "board_config.h").write_text("#ifndef BOARD_CONFIG_H\n#endif\n", encoding="utf-8")
         rc = validate_build.main(["--workspace", str(ws)])
         self.assertEqual(rc, 0)

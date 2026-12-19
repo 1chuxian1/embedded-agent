@@ -165,12 +165,12 @@ W1  编排       w1-workflow                                  串联 A / B / C /
 |:---:|---|---|---|
 | B0 | **b0-standard** | 架构与编码规范（知识型，**贯穿整个编码生命周期**） | 四层架构边界、五条编码原则、禁忌清单、命名约定、调度档位决策 |
 | B1 | **b1-scaffold** | 工程骨架生成 | 四层目录、`board_config.h`（硬件常量唯一出口）、空调度、`ARCHITECTURE.md`、CMakeLists |
-| B2 | **b2-driver** | 外设驱动桩生成 | 按角色生成 `if/<设备>_if.h` + `bsp/bsp_<设备>.c/.h` 驱动对（uart/spi/i2c/can/adc/pwm） |
+| B2 | **b2-driver** | 外设驱动桩生成 | 按角色生成 `interface/<设备>_api.h` + `bsp/bsp_<设备>.c/.h` 驱动对（uart/spi/i2c/can/adc/pwm） |
 | B3 | **b3-validate** | 生成即校验 | 六条架构 lint（分层越界/接口纯净/驱动边界/中断黑名单/魔法数字/include 环）+ 可选 c1-gcc 编译联调 |
 
 **编排**：`w1-workflow generate-firmware` 一条命令串联 b1→b2→b3（缺 circuit_facts.json 时提前拦截并指向 verify-hardware）；加 `--compile` 则 b3 追加真实编译联调。
 
-**生成即合规**：b1/b2 产出的代码遵循 b0-standard——四层架构（bsp/if/app/scheduler）、
+**生成即合规**：b1/b2 产出的代码遵循 b0-standard——四层架构（bsp/interface/app/scheduler）、
 硬件常量只走 `board_config.h`、中断只投递事件；b3 用机器 lint 复查，业务逻辑留给
 AI 对话生成（同样受 b0 约束，落盘前过 [review-checklist](b0-standard/references/review-checklist.md)）。
 

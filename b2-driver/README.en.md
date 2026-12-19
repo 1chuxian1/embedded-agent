@@ -10,7 +10,7 @@ buildable.
 
 - Role mapping: `uart_tx/uart_rx → uart` (same instance merged into one driver),
   `spi`, `i2c`, `can`, `adc`, `pwm`
-- Three files per device: `if/<device>_if.h` (pure interface) + `bsp/bsp_<device>.h`
+- Three files per device: `interface/<device>_api.h` (pure interface) + `bsp/bsp_<device>.h`
   + `bsp/bsp_<device>.c` (stub)
 - Stub headers carry pin provenance comments back to phase-A facts; interface
   headers never include HAL
@@ -30,7 +30,7 @@ buildable.
 
 ## Outputs
 
-Driver pairs under `if/` and `bsp/`; the `b2-driver` entry in `.embedded-agent/state.json`.
+Driver pairs under `interface/` and `bsp/`; the `b2-driver` entry in `.embedded-agent/state.json`.
 
 ## Usage
 

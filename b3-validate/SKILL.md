@@ -26,8 +26,8 @@ argument-hint: "[--project-dir firmware] [--compile]"
 
 | 规则 | 检查内容 | severity |
 |---|---|---|
-| layer_include | `app/` 不得 include HAL/`bsp_*`/scheduler 头，只能引 `*_if.h` 与 board_config.h | error |
-| if_purity | `if/*.h` 不得 include 芯片/HAL 头 | error |
+| layer_include | `app/` 不得 include HAL/`bsp_*`/scheduler 头，只能引 `*_api.h` 与 board_config.h | error |
+| interface_purity | `interface/*.h` 不得 include 芯片/HAL 头 | error |
 | bsp_boundary | `bsp/` 不得 include `app_*`/scheduler 头 | error |
 | irq_blacklist | `*_IRQHandler` 体内禁调 `HAL_Delay`/`printf`/`app_*` | error |
 | magic_number | `.c` 中裸数字（0/1 与宏定义除外），提示走 board_config.h | warning |

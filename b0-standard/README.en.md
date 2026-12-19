@@ -9,7 +9,7 @@ must conform before it lands.
 
 ## Features
 
-- Four-layer architecture (bsp/if/app/scheduler) with per-layer allow/forbid lists
+- Four-layer architecture (bsp/interface/app/scheduler) with per-layer allow/forbid lists
 - Five coding principles and six pitfall scenarios, each mapped to actionable rule items
 - Naming conventions, `board_config.h` output rules, scheduling decision table
 - Post-write review checklist (mirrored by b3-validate lint rules)

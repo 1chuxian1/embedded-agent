@@ -8,7 +8,7 @@
 ## 功能
 
 - 角色映射：`uart_tx/uart_rx → uart`（同实例合并）、`spi`、`i2c`、`can`、`adc`、`pwm`
-- 每个设备生成三件套：`if/<设备>_if.h`（纯接口）+ `bsp/bsp_<设备>.h` + `bsp/bsp_<设备>.c`（桩）
+- 每个设备生成三件套：`interface/<设备>_api.h`（纯接口）+ `bsp/bsp_<设备>.h` + `bsp/bsp_<设备>.c`（桩）
 - 桩内引脚来源注释回链 A 阶段事实；接口头文件禁引 HAL
 - `gpio` 驱动对由 b1-scaffold 生成；其余角色（电源/时钟等）不生成驱动
 - 幂等：已存在文件不覆盖（`--force` 才覆盖）
@@ -26,7 +26,7 @@
 
 ## 产物
 
-`if/` 与 `bsp/` 下的驱动对文件；`.embedded-agent/state.json` 的 `b2-driver` 字段。
+`interface/` 与 `bsp/` 下的驱动对文件；`.embedded-agent/state.json` 的 `b2-driver` 字段。
 
 ## 用法
 

@@ -6,7 +6,7 @@
 
 上层只调用抽象层接口函数，不关心底层实现是寄存器还是 HAL 库。
 
-- 规则：业务模块 include 且只 include `*_if.h`
+- 规则：业务模块 include 且只 include `*_api.h`
 - 违例特征：`app/` 下出现 `stm32*.hal` 或 `bsp_*.h` 的 include → lint error
 
 ## 2. 高内聚，低耦合

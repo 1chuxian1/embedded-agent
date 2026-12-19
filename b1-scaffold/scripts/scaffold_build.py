@@ -190,14 +190,14 @@ def _build_architecture_md(mcu_model: str, task_count: int, requirements_found: 
         "| 目录 | 层 | 职责 |",
         "|---|---|---|",
         "| bsp/ | 硬件驱动层 | HAL 调用、引脚/外设基础读写，禁业务 |",
-        "| if/ | 设备抽象层 | 统一接口，纯头文件，禁引 HAL |",
+        "| interface/ | 设备抽象层 | 统一接口，纯头文件，禁引 HAL |",
         "| app/ | 业务逻辑层 | 产品功能，只调抽象接口 |",
         "| scheduler/ | 应用调度层 | 任务表、时间片、异常兜底 |",
         "",
         "## 约束",
         "",
         "- 硬件常量唯一出口: board_config.h（改板子重跑 b1-scaffold）",
-        "- include 方向只允许自上而下: app -> if, bsp -> HAL + board_config.h, scheduler -> app",
+        "- include 方向只允许自上而下: app -> interface, bsp -> HAL + board_config.h, scheduler -> app",
         "- 中断服务函数只出现在 bsp/，函数体内只投递事件",
         "",
         "决策依据见 b0-standard/references/scheduling.md；任务变更后重新评估档位。",
@@ -231,15 +231,15 @@ def _skeleton_files(mcu_model: str) -> dict[str, str]:
 
     files["board_config.h"] = ""  # 占位：由 _build_board_config 单独生成
 
-    files["if/gpio_if.h"] = (
+    files["interface/gpio_api.h"] = (
         "/** 设备抽象层: GPIO 统一接口。本层只放头文件，禁止 include HAL 头。 */\n"
-        "#ifndef GPIO_IF_H\n"
-        "#define GPIO_IF_H\n\n"
+        "#ifndef GPIO_API_H\n"
+        "#define GPIO_API_H\n\n"
         "#include <stdint.h>\n\n"
-        "int gpio_init_output(uint32_t port, uint16_t pin, int initial_level);\n"
-        "int gpio_write(uint32_t port, uint16_t pin, int level);\n"
-        "int gpio_read(uint32_t port, uint16_t pin);\n\n"
-        "#endif /* GPIO_IF_H */\n"
+        "int gpio_api_init_output(uint32_t port, uint16_t pin, int initial_level);\n"
+        "int gpio_api_write(uint32_t port, uint16_t pin, int level);\n"
+        "int gpio_api_read(uint32_t port, uint16_t pin);\n\n"
+        "#endif /* GPIO_API_H */\n"
     )
 
     files["bsp/bsp_gpio.h"] = (
@@ -320,7 +320,7 @@ def _skeleton_files(mcu_model: str) -> dict[str, str]:
 
     files["app/app_example.c"] = (
         '#include "app_example.h"\n'
-        '#include "gpio_if.h"\n\n'
+        '#include "gpio_api.h"\n\n'
         "void app_example_task(void)\n"
         "{\n"
         "    /* TODO: 业务逻辑。硬件常量经 board_config.h 宏传入抽象接口，不写裸数字 */\n"
@@ -564,7 +564,7 @@ def _skeleton_files(mcu_model: str) -> dict[str, str]:
         ")\n\n"
         "target_include_directories(firmware PRIVATE\n"
         "    ${CMAKE_CURRENT_SOURCE_DIR}\n"
-        "    bsp if app scheduler\n"
+        "    bsp interface app scheduler\n"
         "    ${STM32HAL_DIR}/Drivers/STM32F1xx_HAL_Driver/Inc\n"
         "    ${STM32HAL_DIR}/Drivers/CMSIS/Device/ST/STM32F1xx/Include\n"
         "    ${STM32HAL_DIR}/Drivers/CMSIS/Include\n"

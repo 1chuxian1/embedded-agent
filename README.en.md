@@ -165,13 +165,13 @@ Directory naming, `SKILL.md` conventions, and CI checks are described in the [Sk
 |:---:|---|---|---|
 | B0 | **b0-standard** | Architecture & coding standard (knowledge-only, **lifecycle-wide**) | Four-layer boundaries, five coding principles, pitfall list, naming, scheduling tier decision |
 | B1 | **b1-scaffold** | Project skeleton | Four-layer directories, `board_config.h` (sole hardware-constant outlet), empty scheduler, `ARCHITECTURE.md`, CMakeLists |
-| B2 | **b2-driver** | Peripheral driver stubs | `if/<device>_if.h` + `bsp/bsp_<device>.c/.h` pairs per role (uart/spi/i2c/can/adc/pwm) |
+| B2 | **b2-driver** | Peripheral driver stubs | `interface/<device>_api.h` + `bsp/bsp_<device>.c/.h` pairs per role (uart/spi/i2c/can/adc/pwm) |
 | B3 | **b3-validate** | Generate-then-verify | Six lint rules (layer violation / interface purity / BSP boundary / IRQ blacklist / magic numbers / include cycles) + optional c1-gcc build integration |
 
 **Orchestration**: `w1-workflow generate-firmware` chains b1→b2→b3 in one command (fails early with a pointer to verify-hardware when `circuit_facts.json` is missing); add `--compile` to let b3 also run the real build.
 
 **Generate-and-check by construction**: b1/b2 output follows b0-standard — four-layer
-architecture (bsp/if/app/scheduler), hardware constants only via `board_config.h`,
+architecture (bsp/interface/app/scheduler), hardware constants only via `board_config.h`,
 interrupts only posting events; b3 re-checks with machine lint. Business logic is left
 for AI conversation (also bound by b0; run the
 [review checklist](b0-standard/references/review-checklist.md) before landing).

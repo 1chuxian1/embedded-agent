@@ -5,7 +5,7 @@
 
 输入: .embedded-agent/schematic/circuit_facts.json
       <工程目录>/board_config.h（b1-scaffold 产物，必须先存在）
-输出: <工程目录>/if/<设备>_if.h 与 bsp/bsp_<设备>.c/.h，按角色生成驱动对；
+输出: <工程目录>/interface/<设备>_api.h 与 bsp/bsp_<设备>.c/.h，按角色生成驱动对；
       桩函数只有 TODO 与错误码，保证可编译；已存在文件不覆盖（--force 才覆盖）。
 """
 
@@ -82,25 +82,25 @@ def _device_instances(pins: list[dict]) -> list[str]:
 
 
 def _interface_header(device: str, pins: list[dict]) -> str:
-    guard = _sanitize(device) + "_IF_H"
+    guard = _sanitize(device) + "_API_H"
     instances = ", ".join(_device_instances(pins))
     bodies = {
         "uart": (
             "#include <stdint.h>\n\n"
             "/* id 取实例编号（1 对应 UART1/USART1，以此类推）。 */\n"
-            "int uart_send(uint8_t id, const uint8_t *data, uint16_t len);\n"
-            "int uart_recv(uint8_t id, uint8_t *buf, uint16_t len, uint32_t timeout_ms);\n"
+            "int uart_api_send(uint8_t id, const uint8_t *data, uint16_t len);\n"
+            "int uart_api_recv(uint8_t id, uint8_t *buf, uint16_t len, uint32_t timeout_ms);\n"
         ),
         "spi": (
             "#include <stdint.h>\n\n"
             "/* 全双工传输：同时写 tx 并读回 rx（可为 NULL 表示只读/只写）。 */\n"
-            "int spi_transfer(uint8_t id, const uint8_t *tx, uint8_t *rx, uint16_t len);\n"
+            "int spi_api_transfer(uint8_t id, const uint8_t *tx, uint8_t *rx, uint16_t len);\n"
         ),
         "i2c": (
             "#include <stdint.h>\n\n"
             "/* addr 为 7 位地址（不含读写位）。 */\n"
-            "int i2c_write(uint8_t id, uint8_t addr, const uint8_t *data, uint16_t len);\n"
-            "int i2c_read(uint8_t id, uint8_t addr, uint8_t *buf, uint16_t len);\n"
+            "int i2c_api_write(uint8_t id, uint8_t addr, const uint8_t *data, uint16_t len);\n"
+            "int i2c_api_read(uint8_t id, uint8_t addr, uint8_t *buf, uint16_t len);\n"
         ),
         "can": (
             "#include <stdint.h>\n\n"
@@ -109,19 +109,19 @@ def _interface_header(device: str, pins: list[dict]) -> str:
             "    uint8_t data[8];\n"
             "    uint8_t len;\n"
             "} can_frame_t;\n\n"
-            "int can_send(uint8_t id, const can_frame_t *frame);\n"
-            "int can_recv(uint8_t id, can_frame_t *frame);\n"
+            "int can_api_send(uint8_t id, const can_frame_t *frame);\n"
+            "int can_api_recv(uint8_t id, can_frame_t *frame);\n"
         ),
         "adc": (
             "#include <stdint.h>\n\n"
             "/* 返回 0-4095 原始采样值，错误返回负值。 */\n"
-            "int adc_read(uint8_t id, uint8_t channel);\n"
+            "int adc_api_read(uint8_t id, uint8_t channel);\n"
         ),
         "pwm": (
             "#include <stdint.h>\n\n"
             "/* duty 取 0-1000（千分比）。 */\n"
-            "int pwm_start(uint8_t id, uint8_t channel);\n"
-            "int pwm_set_duty(uint8_t id, uint8_t channel, uint16_t duty);\n"
+            "int pwm_api_start(uint8_t id, uint8_t channel);\n"
+            "int pwm_api_set_duty(uint8_t id, uint8_t channel, uint16_t duty);\n"
         ),
     }
     lines = [
@@ -150,7 +150,7 @@ def _bsp_header(device: str) -> str:
         "\n"
         "#include <stdint.h>\n"
         "\n"
-        f"#include \"{device}_if.h\"\n"
+        f"#include \"{device}_api.h\"\n"
         "\n"
         f"#endif /* {guard} */\n"
     )
@@ -163,13 +163,13 @@ def _bsp_source(device: str, pins: list[dict]) -> str:
     )
     decls = {
         "uart": (
-            "int uart_send(uint8_t id, const uint8_t *data, uint16_t len)\n"
+            "int uart_api_send(uint8_t id, const uint8_t *data, uint16_t len)\n"
             "{\n"
             "    /* TODO: 按 id 选择 UART/USART 实例，HAL_UART_Transmit 发送 */\n"
             "    (void)id; (void)data; (void)len;\n"
             "    return -1;\n"
             "}\n\n"
-            "int uart_recv(uint8_t id, uint8_t *buf, uint16_t len, uint32_t timeout_ms)\n"
+            "int uart_api_recv(uint8_t id, uint8_t *buf, uint16_t len, uint32_t timeout_ms)\n"
             "{\n"
             "    /* TODO: HAL_UART_Receive 或中断+环形缓冲接收 */\n"
             "    (void)id; (void)buf; (void)len; (void)timeout_ms;\n"
@@ -177,7 +177,7 @@ def _bsp_source(device: str, pins: list[dict]) -> str:
             "}\n"
         ),
         "spi": (
-            "int spi_transfer(uint8_t id, const uint8_t *tx, uint8_t *rx, uint16_t len)\n"
+            "int spi_api_transfer(uint8_t id, const uint8_t *tx, uint8_t *rx, uint16_t len)\n"
             "{\n"
             "    /* TODO: HAL_SPI_TransmitReceive 全双工传输 */\n"
             "    (void)id; (void)tx; (void)rx; (void)len;\n"
@@ -185,13 +185,13 @@ def _bsp_source(device: str, pins: list[dict]) -> str:
             "}\n"
         ),
         "i2c": (
-            "int i2c_write(uint8_t id, uint8_t addr, const uint8_t *data, uint16_t len)\n"
+            "int i2c_api_write(uint8_t id, uint8_t addr, const uint8_t *data, uint16_t len)\n"
             "{\n"
             "    /* TODO: HAL_I2C_Master_Transmit */\n"
             "    (void)id; (void)addr; (void)data; (void)len;\n"
             "    return -1;\n"
             "}\n\n"
-            "int i2c_read(uint8_t id, uint8_t addr, uint8_t *buf, uint16_t len)\n"
+            "int i2c_api_read(uint8_t id, uint8_t addr, uint8_t *buf, uint16_t len)\n"
             "{\n"
             "    /* TODO: HAL_I2C_Master_Receive */\n"
             "    (void)id; (void)addr; (void)buf; (void)len;\n"
@@ -199,13 +199,13 @@ def _bsp_source(device: str, pins: list[dict]) -> str:
             "}\n"
         ),
         "can": (
-            "int can_send(uint8_t id, const can_frame_t *frame)\n"
+            "int can_api_send(uint8_t id, const can_frame_t *frame)\n"
             "{\n"
             "    /* TODO: HAL_CAN_AddTxMessage */\n"
             "    (void)id; (void)frame;\n"
             "    return -1;\n"
             "}\n\n"
-            "int can_recv(uint8_t id, can_frame_t *frame)\n"
+            "int can_api_recv(uint8_t id, can_frame_t *frame)\n"
             "{\n"
             "    /* TODO: CAN 接收 FIFO 读取或中断+队列投递 */\n"
             "    (void)id; (void)frame;\n"
@@ -213,7 +213,7 @@ def _bsp_source(device: str, pins: list[dict]) -> str:
             "}\n"
         ),
         "adc": (
-            "int adc_read(uint8_t id, uint8_t channel)\n"
+            "int adc_api_read(uint8_t id, uint8_t channel)\n"
             "{\n"
             "    /* TODO: HAL_ADC_Start + PollForConversion + GetValue */\n"
             "    (void)id; (void)channel;\n"
@@ -221,13 +221,13 @@ def _bsp_source(device: str, pins: list[dict]) -> str:
             "}\n"
         ),
         "pwm": (
-            "int pwm_start(uint8_t id, uint8_t channel)\n"
+            "int pwm_api_start(uint8_t id, uint8_t channel)\n"
             "{\n"
             "    /* TODO: HAL_TIM_PWM_Start，周期/占空比常量来自 board_config.h */\n"
             "    (void)id; (void)channel;\n"
             "    return -1;\n"
             "}\n\n"
-            "int pwm_set_duty(uint8_t id, uint8_t channel, uint16_t duty)\n"
+            "int pwm_api_set_duty(uint8_t id, uint8_t channel, uint16_t duty)\n"
             "{\n"
             "    /* TODO: __HAL_TIM_SET_COMPARE 更新占空比 */\n"
             "    (void)id; (void)channel; (void)duty;\n"
@@ -296,7 +296,7 @@ def main(argv: list[str] | None = None) -> int:
             if not pins:
                 continue
             targets = [
-                project_dir / "if" / f"{device}_if.h",
+                project_dir / "interface" / f"{device}_api.h",
                 project_dir / "bsp" / f"bsp_{device}.h",
                 project_dir / "bsp" / f"bsp_{device}.c",
             ]

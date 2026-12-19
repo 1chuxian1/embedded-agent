@@ -49,7 +49,7 @@ class ScaffoldTests(unittest.TestCase):
         expected = [
             "ARCHITECTURE.md", "board_config.h", "CMakeLists.txt",
             "bsp/bsp_gpio.c", "bsp/bsp_gpio.h", "bsp/bsp_board.c",
-            "if/gpio_if.h", "app/app_example.c", "scheduler/scheduler.c",
+            "interface/gpio_api.h", "app/app_example.c", "scheduler/scheduler.c",
             "scheduler/tasks.c", "scheduler/main.c",
             "hal/stm32f1xx_hal_conf.h", "hal/README.md",
         ]
@@ -115,7 +115,7 @@ class ScaffoldTests(unittest.TestCase):
         ws = Path(tempfile.mkdtemp())
         _prepare(ws)
         scaffold_build.main(["--workspace", str(ws)])
-        header = (ws / "firmware" / "if" / "gpio_if.h").read_text(encoding="utf-8")
+        header = (ws / "firmware" / "interface" / "gpio_api.h").read_text(encoding="utf-8")
         self.assertNotIn("hal.h", header.lower())
 
 
@@ -176,7 +176,7 @@ class RollbackTests(unittest.TestCase):
         with mock.patch.object(scaffold_build, "_write_file", side_effect=flaky):
             rc = scaffold_build.main(["--workspace", str(ws)])
         self.assertEqual(rc, 1)
-        for rel in ("board_config.h", "if/gpio_if.h"):
+        for rel in ("board_config.h", "interface/gpio_api.h"):
             self.assertFalse((ws / "firmware" / rel).is_file(), f"{rel} 应已回滚")
         state_entry = json.loads((ws / ".embedded-agent" / "state.json").read_text(encoding="utf-8"))
         self.assertEqual(state_entry["b1-scaffold"]["build_status"], "failed")

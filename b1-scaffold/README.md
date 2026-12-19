@@ -7,7 +7,7 @@
 
 ## 功能
 
-- 四层目录生成：`bsp/`（驱动）、`if/`（抽象接口）、`app/`（业务占位）、`scheduler/`（空调度）
+- 四层目录生成：`bsp/`（驱动）、`interface/`（抽象接口）、`app/`（业务占位）、`scheduler/`（空调度）
 - `board_config.h`：从 circuit_facts / power / clock 段生成硬件常量宏，`guessed` 引脚带待确认注释
 - `ARCHITECTURE.md`：调度档位决策（任务 ≤5 → 超循环+时间片）与分层约束
 - `CMakeLists.txt` + `CMakePresets.json` 裸机构建脚本（`--preset default` 直接可构建）

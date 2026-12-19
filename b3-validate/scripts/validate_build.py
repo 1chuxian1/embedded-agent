@@ -5,7 +5,7 @@
 
 校验规则（从 b0-standard 派生）:
     layer_include   业务层 include 越界（app 不得引 HAL/bsp/scheduler 头）
-    if_purity       抽象层接口不纯（if/*.h 不得引芯片/HAL 头）
+    interface_purity 抽象层接口不纯（interface/*.h 不得引芯片/HAL 头）
     bsp_boundary    驱动层边界（bsp 不得引 app/scheduler 头）
     irq_blacklist   中断黑名单（IRQHandler 内禁 HAL_Delay/printf/app_*）
     magic_number    魔法数字（.c 中裸数字字面量，0/1 除外）
@@ -39,7 +39,7 @@ HEX_RE = re.compile(r"\b0[xX][0-9A-Fa-f]+[uUlL]*\b|\b0[bB][01]+\b")
 
 LAYER_FORBID = {
     "app": (r"stm32", r"bsp_", r"scheduler"),
-    "if": (r"stm32", r"hal", r"bsp_"),
+    "interface": (r"stm32", r"hal", r"bsp_"),
     "bsp": (r"app_", r"scheduler"),
 }
 
@@ -66,7 +66,7 @@ def _check_layer_includes(project: Path, files: list[Path], errors: list, warnin
                 if re.search(pattern, target, re.IGNORECASE):
                     errors.append(
                         {
-                            "rule": "layer_include" if layer == "app" else ("if_purity" if layer == "if" else "bsp_boundary"),
+                            "rule": "layer_include" if layer == "app" else ("interface_purity" if layer == "interface" else "bsp_boundary"),
                             "detail": f"{path.relative_to(project)}: {layer} 层 include 越界 -> {target}",
                         }
                     )

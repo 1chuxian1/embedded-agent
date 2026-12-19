@@ -5,9 +5,9 @@ b3-validate 会机器复查其中可自动化的条目，人工自检覆盖机�
 
 ## 分层
 
-- [ ] 新文件放在正确的层目录（bsp/if/app/scheduler），没有第四种归属
-- [ ] 业务代码没有 include HAL 头或 `bsp_*.h`，只 include `*_if.h`
-- [ ] `if/` 下新增的头文件没有引任何芯片头文件
+- [ ] 新文件放在正确的层目录（bsp/interface/app/scheduler），没有第四种归属
+- [ ] 业务代码没有 include HAL 头或 `bsp_*.h`，只 include `*_api.h`
+- [ ] `interface/` 下新增的头文件没有引任何芯片头文件
 - [ ] 没有同层模块互相 include；没有下层调上层
 
 ## 中断

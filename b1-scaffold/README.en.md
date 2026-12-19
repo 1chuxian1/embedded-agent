@@ -8,7 +8,7 @@ macros, eliminating hard-coded values.
 
 ## Features
 
-- Four-layer directories: `bsp/` (drivers), `if/` (abstract interfaces), `app/`
+- Four-layer directories: `bsp/` (drivers), `interface/` (abstract interfaces), `app/`
   (business placeholder), `scheduler/` (empty super-loop scheduler)
 - `board_config.h`: hardware constant macros from circuit_facts / power / clock
   sections; `guessed` pins carry a pending-confirmation comment

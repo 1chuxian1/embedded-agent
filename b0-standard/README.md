@@ -7,7 +7,7 @@
 
 ## 功能
 
-- 四层架构定义（bsp/if/app/scheduler）与每层允许/禁止清单
+- 四层架构定义（bsp/interface/app/scheduler）与每层允许/禁止清单
 - 五条编码原则 + 六个禁忌场景，各配可执行的规则条目
 - 命名约定、`board_config.h` 出口规范、调度档位决策表
 - 代码落盘自检清单（与 b3-validate 的 lint 规则对应）

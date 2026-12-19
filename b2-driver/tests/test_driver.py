@@ -53,9 +53,9 @@ class DriverBuildTests(unittest.TestCase):
         rc = driver_build.main(["--workspace", str(ws)])
         self.assertEqual(rc, 0)
         for rel in [
-            "if/uart_if.h", "bsp/bsp_uart.h", "bsp/bsp_uart.c",
-            "if/spi_if.h", "bsp/bsp_spi.c",
-            "if/i2c_if.h", "bsp/bsp_i2c.c",
+            "interface/uart_api.h", "bsp/bsp_uart.h", "bsp/bsp_uart.c",
+            "interface/spi_api.h", "bsp/bsp_spi.c",
+            "interface/i2c_api.h", "bsp/bsp_i2c.c",
         ]:
             self.assertTrue((project / rel).is_file(), f"缺少 {rel}")
         # gpio 由 b1-scaffold 负责，b2 不生成
@@ -65,7 +65,7 @@ class DriverBuildTests(unittest.TestCase):
         ws = Path(tempfile.mkdtemp())
         project = _prepare(ws)
         driver_build.main(["--workspace", str(ws)])
-        header = (project / "if" / "uart_if.h").read_text(encoding="utf-8")
+        header = (project / "interface" / "uart_api.h").read_text(encoding="utf-8")
         self.assertIn("UART1", header)
 
     def test_stub_source_is_compilable_shape(self):
@@ -82,7 +82,7 @@ class DriverBuildTests(unittest.TestCase):
         ws = Path(tempfile.mkdtemp())
         project = _prepare(ws)
         driver_build.main(["--workspace", str(ws)])
-        for rel in ("if/uart_if.h", "if/spi_if.h", "if/i2c_if.h"):
+        for rel in ("interface/uart_api.h", "interface/spi_api.h", "interface/i2c_api.h"):
             header = (project / rel).read_text(encoding="utf-8")
             self.assertNotIn("hal.h", header.lower())
 
@@ -164,7 +164,7 @@ class NoiseAndRollbackTests(unittest.TestCase):
         with mock.patch.object(driver_build, "_interface_header", side_effect=flaky):
             rc = driver_build.main(["--workspace", str(ws)])
         self.assertEqual(rc, 1)
-        for rel in ("if/uart_if.h", "bsp/bsp_uart.c"):
+        for rel in ("interface/uart_api.h", "bsp/bsp_uart.c"):
             self.assertFalse((ws / "firmware" / rel).is_file(), f"{rel} 应已回滚")
         state_entry = json.loads((ws / ".embedded-agent" / "state.json").read_text(encoding="utf-8"))
         self.assertEqual(state_entry["b2-driver"]["build_status"], "failed")
