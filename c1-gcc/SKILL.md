@@ -28,7 +28,13 @@ skill 目录下的 `config.json` 包含环境级配置，首次使用前确认 `
   "cmake_exe": "cmake",
   "toolchain_prefix": "arm-none-eabi-",
   "toolchain_path": "",
-  "operation_mode": 1
+  "operation_mode": 1,
+  "limits": {
+    "flash_size_kb": 64,
+    "ram_size_kb": 20,
+    "max_flash_used_pct": 90,
+    "max_ram_used_pct": 85
+  }
 }
 ```
 
@@ -38,6 +44,7 @@ skill 目录下的 `config.json` 包含环境级配置，首次使用前确认 `
   因此能找到 `arm-none-eabi-gcc`，无需改系统环境变量）。可用 `os.pathsep` 分隔多个目录，
   例如 gcc 与 ninja 不在同一处时一次配好\n- `env`：需要透传给构建的环境变量字典（如 HAL 库根目录），会写入进程环境
 - `operation_mode`：`1` 直接执行 / `2` 输出风险摘要但不阻塞 / `3` 执行前确认
+- `limits`：尺寸阈值与芯片容量（可选）。`flash_size_kb` / `ram_size_kb` 在没有链接脚本时用于计算占比；`max_flash_used_pct` / `max_ram_used_pct` 用于判定 `summary.exceeded`
 
 ### 工程级配置（workspace/.embedded-agent/config.json）
 
@@ -145,7 +152,8 @@ python <skill-dir>/scripts/gcc_size.py compare \
   "action": "build",
   "summary": "build 成功，errors=0 warnings=2",
   "details": { "project": "...", "preset": "Debug", "build_dir": "...", "elf_file": "...", "log_file": "..." },
-  "metrics": { "errors": 0, "warnings": 2, "flash_bytes": 99328, "ram_bytes": 46080 }
+  "metrics": { "errors": 0, "warnings": 2, "flash_bytes": 99328, "ram_bytes": 46080 },
+  "errors": []
 }
 ```
 
@@ -154,9 +162,15 @@ python <skill-dir>/scripts/gcc_size.py compare \
 {
   "status": "error",
   "action": "build",
-  "error": { "code": "not_configured", "message": "构建目录不存在，请先执行 configure" }
+  "error": { "code": "build_failed", "message": "src/uart.c:42:5: error: ..." },
+  "errors": [
+    { "file": "src/uart.c", "line": 42, "column": 5, "code": "error", "message": "'foo' undeclared" }
+  ]
 }
 ```
+
+- `errors[]` 是构建失败的唯一定位依据（`file` / `line` / `column` / `code` / `message`，封顶 5 条），只引用 `errors[0]`，最多再列 2 条；`log_file` 仅用于事后诊断，不整段贴进回答
+- `size` 的 `summary` 在配置了 `limits` 时附带 `flash_percent` / `ram_percent` / `exceeded`（超限项列表），未配置时只报字节数
 
 ## 核心规则
 
@@ -165,5 +179,5 @@ python <skill-dir>/scripts/gcc_size.py compare \
 - 不自动猜测工程路径或 preset，有歧义时必须询问用户
 - 参数解析优先级为：CLI 显式参数 > 环境级配置 > 工程级配置 > `.embedded-agent/state.json` > 搜索/询问
 - `clean` 不在自动流程中隐式执行
-- 构建失败时优先展示首个错误和日志文件路径
+- 构建失败时优先展示 `errors[0]` 的 `file:line` 与原文（最多再列 2 条），并附 `log_file` 路径，不把完整日志贴进回答
 - 结果回显中始终包含工程名、preset 名、构建目录路径；构建成功时优先回显 `elf_file`

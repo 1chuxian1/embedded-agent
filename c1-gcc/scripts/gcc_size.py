@@ -99,8 +99,26 @@ def _parse_linker_script(ld_path: str) -> dict:
     return regions
 
 
+def apply_limits(summary: dict, limits: dict | None) -> list[dict]:
+    """把使用率与阈值比较，返回超限项列表。"""
+    exceeded = []
+    limits = limits or {}
+    for metric, key in (("flash", "max_flash_used_pct"), ("ram", "max_ram_used_pct")):
+        limit = limits.get(key)
+        percent = summary.get(f"{metric}_percent")
+        if limit is None or percent is None:
+            continue
+        try:
+            limit_value = float(limit)
+        except (TypeError, ValueError):
+            continue
+        if percent > limit_value:
+            exceeded.append({"metric": metric, "percent": percent, "limit": limit_value})
+    return exceeded
+
+
 def analyze(elf: str, toolchain_prefix: str, toolchain_path: str,
-            linker_script: str) -> dict:
+            linker_script: str, limits: dict | None = None) -> dict:
     """分析 ELF 文件大小"""
     elf_path = Path(elf).resolve()
     if not elf_path.exists():
@@ -130,23 +148,27 @@ def analyze(elf: str, toolchain_prefix: str, toolchain_path: str,
     }
 
     # 解析链接脚本计算使用率
+    limits = limits or {}
     if linker_script:
         ld_path = Path(linker_script).resolve()
         if ld_path.exists():
             regions = _parse_linker_script(str(ld_path))
             details["linker_script"] = str(ld_path)
             if "FLASH" in regions:
-                flash_total = regions["FLASH"]["length"]
-                summary["flash_total"] = flash_total
-                summary["flash_percent"] = round(
-                    summary["flash_used"] / flash_total * 100, 2
-                )
+                summary["flash_total"] = regions["FLASH"]["length"]
             if "RAM" in regions:
-                ram_total = regions["RAM"]["length"]
-                summary["ram_total"] = ram_total
-                summary["ram_percent"] = round(
-                    summary["ram_used"] / ram_total * 100, 2
-                )
+                summary["ram_total"] = regions["RAM"]["length"]
+    if "flash_total" not in summary and limits.get("flash_size_kb"):
+        summary["flash_total"] = int(float(limits["flash_size_kb"]) * 1024)
+    if "ram_total" not in summary and limits.get("ram_size_kb"):
+        summary["ram_total"] = int(float(limits["ram_size_kb"]) * 1024)
+    if summary.get("flash_total"):
+        summary["flash_percent"] = round(summary["flash_used"] / summary["flash_total"] * 100, 2)
+    if summary.get("ram_total"):
+        summary["ram_percent"] = round(summary["ram_used"] / summary["ram_total"] * 100, 2)
+    summary["exceeded"] = apply_limits(summary, limits)
+    if limits:
+        summary["limits"] = limits
 
     return {
         "status": "ok",
@@ -241,12 +263,18 @@ def main():
     prefix, toolchain_path = _resolve_toolchain(
         getattr(args, "toolchain_prefix", None), getattr(args, "toolchain_path", ""), args.workspace)
 
+    limits = {}
+    for source in (load_local_config(__file__).get("limits"), (load_project_config(args.workspace) if args.workspace else {}).get("limits")):
+        if isinstance(source, dict):
+            limits.update(source)
+
     if args.command == "analyze":
         result = analyze(
             elf=args.elf,
             toolchain_prefix=prefix,
             toolchain_path=toolchain_path,
             linker_script=args.linker_script,
+            limits=limits,
         )
         if args.as_json:
             output_json(result)

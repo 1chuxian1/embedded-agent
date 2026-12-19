@@ -229,6 +229,7 @@ def make_result(
     next_actions: list[str] | None = None,
     timing: dict | None = None,
     error: dict | None = None,
+    errors: list[dict] | None = None,
 ) -> dict:
     result = {"status": status, "action": action, "summary": summary, "details": compact_dict(details)}
     optional = {
@@ -245,6 +246,8 @@ def make_result(
         result["next_actions"] = [item for item in next_actions if item]
     if error:
         result["error"] = compact_dict(error)
+    if errors is not None:
+        result["errors"] = errors
     return result
 
 

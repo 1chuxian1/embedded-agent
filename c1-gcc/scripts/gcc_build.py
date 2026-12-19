@@ -113,6 +113,30 @@ def _parse_build_output(output: str) -> dict:
     return metrics
 
 
+DIAGNOSTIC_PATTERN = re.compile(r"^(?:\[\d+/\d+\]\s*)?(.+?):(\d+):(?:(\d+):)?\s*(fatal error|error|warning):\s*(.+)$")
+MAX_STRUCTURED_ERRORS = 5
+
+
+def _parse_diagnostics(output: str, severities: tuple[str, ...], limit: int = MAX_STRUCTURED_ERRORS) -> list[dict]:
+    items: list[dict] = []
+    for line in output.splitlines():
+        match = DIAGNOSTIC_PATTERN.match(line.strip())
+        if not match or match.group(4) not in severities:
+            continue
+        item = {
+            "file": match.group(1),
+            "line": int(match.group(2)),
+            "code": match.group(4),
+            "message": match.group(5),
+        }
+        if match.group(3):
+            item["column"] = int(match.group(3))
+        items.append(item)
+        if len(items) >= limit:
+            break
+    return items
+
+
 def _extract_first_error(output: str) -> str:
     for line in output.splitlines():
         if re.search(r":\d+:\d+:\s+error:", line):
@@ -297,6 +321,7 @@ def run_build(cmake_exe: str, project: str, preset: str, log_dir: str) -> dict:
             "status": "error",
             "action": "build",
             "metrics": metrics,
+            "errors": _parse_diagnostics(output, ("error", "fatal error")),
             "error": {
                 "code": "build_failed",
                 "message": _extract_first_error(output) or f"构建失败，返回码: {proc.returncode}",
@@ -314,6 +339,7 @@ def run_build(cmake_exe: str, project: str, preset: str, log_dir: str) -> dict:
         "status": "ok",
         "action": "build",
         "metrics": metrics,
+        "errors": [],
         "details": details,
     }
 
@@ -541,6 +567,7 @@ def main() -> None:
             ),
             metrics=raw_result.get("metrics", {}),
             error=raw_result["error"],
+            errors=raw_result.get("errors"),
             timing=make_timing(started_at, elapsed_ms),
         )
     else:
@@ -601,6 +628,7 @@ def main() -> None:
             metrics=metrics,
             state=state_info,
             next_actions=next_actions,
+            errors=raw_result.get("errors"),
             timing=make_timing(started_at, elapsed_ms),
         )
 
