@@ -1,0 +1,18 @@
+{
+  "power": {
+    "rails": [
+      {
+        "net": "VCC",
+        "source": "inferred",
+        "pins": [
+          "U1.1"
+        ]
+      }
+    ],
+    "reset": {
+      "net": "RESET",
+      "pin": "U1.7"
+    },
+    "sequencing": []
+  }
+}

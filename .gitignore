@@ -9,3 +9,10 @@ config.json
 __pycache__
 .embedded-agent
 dist/
+
+# 示例工程: 参考产物随仓库分发，构建产物仍视为本机临时产物
+!examples/demo-project/.embedded-agent/
+!examples/demo-project/.embedded-agent/**
+!examples/demo-project/.embedded-agent/config.json
+examples/demo-project/.embedded-agent/build/
+examples/demo-project/firmware/build/

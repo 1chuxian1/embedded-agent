@@ -1,0 +1,47 @@
+{
+  "schema": "embedded-agent.chip-pins.v1",
+  "generated_from": "netlist",
+  "designator": "U1",
+  "pins": [
+    {
+      "pin": "1",
+      "name": "VDD",
+      "type": "POWER_IN"
+    },
+    {
+      "pin": "2",
+      "name": "PA0",
+      "type": "BIDIRECTIONAL"
+    },
+    {
+      "pin": "4",
+      "name": "VSS",
+      "type": "POWER_IN"
+    },
+    {
+      "pin": "5",
+      "name": "OSC_IN",
+      "type": "INPUT"
+    },
+    {
+      "pin": "6",
+      "name": "OSC32_IN",
+      "type": "INPUT"
+    },
+    {
+      "pin": "7",
+      "name": "NRST",
+      "type": "INPUT"
+    },
+    {
+      "pin": "9",
+      "name": "PA9",
+      "type": "BIDIRECTIONAL"
+    },
+    {
+      "pin": "10",
+      "name": "PA10",
+      "type": "BIDIRECTIONAL"
+    }
+  ]
+}

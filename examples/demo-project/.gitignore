@@ -1,0 +1,3 @@
+# 构建产物（含本机工具链路径），不入库
+firmware/build/
+.embedded-agent/build/

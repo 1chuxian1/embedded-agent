@@ -1,0 +1,14 @@
+{
+  "clock": {
+    "hse": {
+      "net": "HSE_IN",
+      "pin": "U1.5"
+    },
+    "lse": {
+      "net": "LSE_IN",
+      "pin": "U1.6"
+    },
+    "pll": [],
+    "buses": []
+  }
+}

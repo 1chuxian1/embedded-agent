@@ -1,0 +1,72 @@
+schema: embedded-agent.board.v1
+board:
+  name: demo-project
+  mcu: U1
+pins:
+  - designator: U1
+    pin: "1"
+    name: VDD
+    net: VCC
+    role: power
+    status: derived
+  - designator: U1
+    pin: "2"
+    name: PA0
+    net: LED
+    role: gpio
+    status: derived
+  - designator: U1
+    pin: "4"
+    name: VSS
+    net: GND
+    role: ground
+    status: derived
+  - designator: U1
+    pin: "5"
+    name: OSC_IN
+    net: HSE_IN
+    role: clock
+    status: derived
+  - designator: U1
+    pin: "6"
+    name: OSC32_IN
+    net: LSE_IN
+    role: clock
+    status: derived
+  - designator: U1
+    pin: "7"
+    name: NRST
+    net: RESET
+    role: reset
+    status: derived
+  - designator: U1
+    pin: "9"
+    name: PA9
+    net: UART1_TX
+    role: uart_tx
+    status: guessed
+  - designator: U1
+    pin: "10"
+    name: PA10
+    net: UART1_RX
+    role: uart_rx
+    status: guessed
+power:
+  rails:
+    - net: VCC
+      source: inferred
+      pins:
+        - U1.1
+  reset:
+    net: RESET
+    pin: U1.7
+  sequencing: []
+clock:
+  hse:
+    net: HSE_IN
+    pin: U1.5
+  lse:
+    net: LSE_IN
+    pin: U1.6
+  pll: []
+  buses: []

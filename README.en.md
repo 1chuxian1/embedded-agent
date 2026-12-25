@@ -1,3 +1,24 @@
+<!-- Three-way entry, kept in sync with the profile page 1chuxian1/1chuxian1 -->
+
+## 🧭 First time here? Pick one of three
+
+| Who you are | Where to go |
+|:--|:--|
+| **Just want to use it** | **[embedded-agent Desktop](https://github.com/1chuxian1/embedded-agent-desktop/releases/latest)** → download `embedded-agent-Desktop-*-x64-Setup.exe`, install and run; all 23 skills are bundled |
+| **Already have your own agent stack** | **[embedded-agent](https://github.com/1chuxian1/embedded-agent)** (this repo) → 23 skills, install with `npx skills add https://github.com/1chuxian1/embedded-agent -g -y` into Claude Code / Codex / TRAE / Cursor |
+| **Want to fork, extend or package** | **[embedded-agent-dsh](https://github.com/1chuxian1/embedded-agent-dsh)** → DSH plugin bundle (`plugin/`) and brand/persona overlay (`overlay/`); the `FORK.md` deviation ledger is not published yet — request it via Issue |
+
+You are in **embedded-agent** — the skill source of the three repositories; the other two build on the skills here.
+
+<img src="./docs/assets/four-stage-loop.svg" alt="Four-stage loop: A hardware facts, B code generation, C build and flash, D debug and observe" width="680">
+
+The three repositories are three delivery forms of one thing: **the skills repo is the single source of truth**, the plugin packages them for DeepSeek Harness, and Desktop is the plugin plus a desktop shell shipped as an installer.
+A runnable minimal example lives in **[examples/demo-project](./examples/demo-project/README.md)**: one STM32F103C8 demo board, schematic → ELF in three steps.
+
+All design notes and product demos are posted on the WeChat Official Account "石头AI工程笔记" (Stone AI Engineering Notes) — search that name in WeChat, or scan the QR code at the bottom.
+
+---
+
 <div align="center">
 
 [简体中文](./README.md) | English

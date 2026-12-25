@@ -1,0 +1,143 @@
+{
+  "schema": "embedded-agent.circuit_facts.v1",
+  "generator": "a2-circuit",
+  "source_netlist": ".embedded-agent/schematic/netlist.json",
+  "mcu": "U1",
+  "generated_at": "2026-12-18T14:27:35+08:00",
+  "verified_pin_count": 0,
+  "nc_pin_count": 0,
+  "pin_count": 8,
+  "pins": [
+    {
+      "designator": "U1",
+      "pin": "1",
+      "pin_name": "VDD",
+      "pin_type": "POWER_IN",
+      "net": "VCC",
+      "role": "power",
+      "status": "derived",
+      "derivation": [
+        "电气类型 POWER_IN 且网络 VCC 上有 power 引脚（#PWR1.1, U1.1）",
+        "网络名 VCC 归类为 power"
+      ],
+      "refutable_by": "若 VCC 上无 power 类引脚（电气类型提取有误）或网络名与实际域不符，本判定作废",
+      "note": "电源域成员（power）",
+      "question": null
+    },
+    {
+      "designator": "U1",
+      "pin": "2",
+      "pin_name": "PA0",
+      "pin_type": "BIDIRECTIONAL",
+      "net": "LED",
+      "role": "gpio",
+      "status": "derived",
+      "derivation": [
+        "芯片定义引脚名 PA0"
+      ],
+      "refutable_by": "若芯片引脚定义 U1.2（PA0）有误，本判定作废",
+      "note": "端口名规则 ^P[A-H][0-9]{1,2}$",
+      "question": null
+    },
+    {
+      "designator": "U1",
+      "pin": "4",
+      "pin_name": "VSS",
+      "pin_type": "POWER_IN",
+      "net": "GND",
+      "role": "ground",
+      "status": "derived",
+      "derivation": [
+        "电气类型 POWER_IN 且网络 GND 上有 power 引脚（#PWR2.1, U1.4）",
+        "网络名 GND 归类为 ground"
+      ],
+      "refutable_by": "若 GND 上无 power 类引脚（电气类型提取有误）或网络名与实际域不符，本判定作废",
+      "note": "电源域成员（ground）",
+      "question": null
+    },
+    {
+      "designator": "U1",
+      "pin": "5",
+      "pin_name": "OSC_IN",
+      "pin_type": "INPUT",
+      "net": "HSE_IN",
+      "role": "clock",
+      "status": "derived",
+      "derivation": [
+        "芯片定义引脚名 OSC_IN"
+      ],
+      "refutable_by": "若芯片引脚定义 U1.5（OSC_IN）有误，本判定作废",
+      "note": "匹配芯片引脚规则 HSE|LSE|XTAL|OSC",
+      "question": null
+    },
+    {
+      "designator": "U1",
+      "pin": "6",
+      "pin_name": "OSC32_IN",
+      "pin_type": "INPUT",
+      "net": "LSE_IN",
+      "role": "clock",
+      "status": "derived",
+      "derivation": [
+        "芯片定义引脚名 OSC32_IN"
+      ],
+      "refutable_by": "若芯片引脚定义 U1.6（OSC32_IN）有误，本判定作废",
+      "note": "匹配芯片引脚规则 HSE|LSE|XTAL|OSC",
+      "question": null
+    },
+    {
+      "designator": "U1",
+      "pin": "7",
+      "pin_name": "NRST",
+      "pin_type": "INPUT",
+      "net": "RESET",
+      "role": "reset",
+      "status": "derived",
+      "derivation": [
+        "芯片定义引脚名 NRST"
+      ],
+      "refutable_by": "若芯片引脚定义 U1.7（NRST）有误，本判定作废",
+      "note": "匹配芯片引脚规则 NRST|RESET|RST",
+      "question": null
+    },
+    {
+      "designator": "U1",
+      "pin": "9",
+      "pin_name": "PA9",
+      "pin_type": "BIDIRECTIONAL",
+      "net": "UART1_TX",
+      "role": "uart_tx",
+      "status": "guessed",
+      "derivation": [
+        "网络名 UART1_TX 含关键词 TX|UART|USART"
+      ],
+      "refutable_by": "若网络 UART1_TX 的命名与实际功能不符，本判定作废",
+      "note": "仅凭网络名语义猜测，需人工确认",
+      "question": null
+    },
+    {
+      "designator": "U1",
+      "pin": "10",
+      "pin_name": "PA10",
+      "pin_type": "BIDIRECTIONAL",
+      "net": "UART1_RX",
+      "role": "uart_rx",
+      "status": "guessed",
+      "derivation": [
+        "网络名 UART1_RX 含关键词 RX"
+      ],
+      "refutable_by": "若网络 UART1_RX 的命名与实际功能不符，本判定作废",
+      "note": "仅凭网络名语义猜测，需人工确认",
+      "question": null
+    }
+  ],
+  "conflicts": [
+    {
+      "severity": "warning",
+      "kind": "power_ground_conflict",
+      "detail": "U1.4 电源引脚接到地网络 GND"
+    }
+  ],
+  "warnings": [],
+  "open_questions": []
+}

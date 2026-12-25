@@ -1,0 +1,26 @@
+{
+  "a1-schematic": {
+    "schematic_path": "hardware/demo_board.kicad_sch",
+    "eda_tool": "kicad"
+  },
+  "c1-gcc": {
+    "project": "firmware",
+    "preset": "default",
+    "log_dir": ".embedded-agent/build",
+    "limits": {
+      "flash_size_kb": 64,
+      "ram_size_kb": 20,
+      "max_flash_used_pct": 90,
+      "max_ram_used_pct": 85
+    }
+  },
+  "w1-workflow": {
+    "preferred_build": "c1-gcc",
+    "preferred_flash": "c2-jlink"
+  },
+  "c2-jlink": {
+    "device": "STM32F103C8",
+    "interface": "SWD",
+    "speed": "4000"
+  }
+}

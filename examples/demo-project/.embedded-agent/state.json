@@ -1,0 +1,113 @@
+{
+  "a1-schematic": {
+    "netlist_path": ".embedded-agent/schematic/netlist.json",
+    "parse_status": "success",
+    "eda_tool": "kicad",
+    "source_file": "hardware/demo_board.kicad_sch",
+    "component_count": 3,
+    "net_count": 8,
+    "pin_count": 12,
+    "error": null,
+    "review_path": null,
+    "timestamp": "2026-12-18T14:27:29+08:00"
+  },
+  "a2-circuit": {
+    "facts_path": ".embedded-agent/schematic/circuit_facts.json",
+    "verify_status": "success",
+    "verified_pin_count": 0,
+    "nc_pin_count": 0,
+    "conflict_count": 0,
+    "warning_count": 1,
+    "error": null,
+    "open_question_count": 0,
+    "timestamp": "2026-12-18T14:27:35+08:00"
+  },
+  "a3-pinmap": {
+    "board_yaml_path": ".embedded-agent/board.yaml",
+    "pins_written": 8,
+    "status": "ok",
+    "error": null,
+    "timestamp": "2026-12-18T14:27:41+08:00"
+  },
+  "a4-power": {
+    "board_yaml_path": ".embedded-agent/board.yaml",
+    "rails": 1,
+    "status": "ok",
+    "error": null,
+    "timestamp": "2026-12-18T14:27:46+08:00"
+  },
+  "a5-clock": {
+    "board_yaml_path": ".embedded-agent/board.yaml",
+    "has_hse": true,
+    "has_lse": true,
+    "status": "ok",
+    "error": null,
+    "timestamp": "2026-12-18T14:27:52+08:00"
+  },
+  "last_workflow_verify_hardware": {
+    "action": "verify-hardware",
+    "timestamp": "2026-12-18T14:27:55+08:00",
+    "details": {
+      "summary": "A 阶段全链路完成（a1→a5），board.yaml 已生成"
+    }
+  },
+  "b1-scaffold": {
+    "project_dir": "firmware",
+    "build_status": "ok",
+    "generated_count": 0,
+    "skipped_count": 18,
+    "error": null,
+    "mcu_model": "STM32F103C8",
+    "scheduling_tier": "superloop",
+    "timestamp": "2026-12-18T14:28:00+08:00"
+  },
+  "b2-driver": {
+    "project_dir": "firmware",
+    "build_status": "ok",
+    "generated_count": 0,
+    "skipped_count": 3,
+    "error": null,
+    "devices": [
+      "uart"
+    ],
+    "unhandled_roles": [],
+    "timestamp": "2026-12-18T14:28:05+08:00"
+  },
+  "b3-validate": {
+    "project_dir": "firmware",
+    "validate_status": "passed",
+    "error_count": 0,
+    "warning_count": 0,
+    "compile": null,
+    "error": null,
+    "timestamp": "2026-12-18T14:28:10+08:00"
+  },
+  "last_build": {
+    "provider": "c1-gcc",
+    "action": "build",
+    "project": "firmware",
+    "preset": "default",
+    "log_dir": ".embedded-agent/build",
+    "artifacts": {
+      "build_dir": "firmware/build",
+      "elf_file": "firmware/build/firmware.elf",
+      "debug_file": "firmware/build/firmware.elf",
+      "flash_file": "firmware/build/firmware.elf",
+      "log_file": ".embedded-agent/build/firmware-default-build.log"
+    },
+    "build_dir": "firmware/build",
+    "elf_file": "firmware/build/firmware.elf",
+    "debug_file": "firmware/build/firmware.elf",
+    "flash_file": "firmware/build/firmware.elf",
+    "log_file": ".embedded-agent/build/firmware-default-build.log",
+    "timestamp": "2026-12-18T14:30:06+08:00"
+  },
+  "last_workflow_build": {
+    "action": "build",
+    "timestamp": "2026-12-18T14:23:04+08:00",
+    "details": {
+      "backend": "c1-gcc",
+      "summary": "build 成功，errors=0 warnings=0"
+    }
+  }
+}
